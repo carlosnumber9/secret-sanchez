@@ -16,15 +16,18 @@ import {
   participants
 } from "@/db/schema";
 import { listDeliveryAssignmentsForDraw } from "@/db/queries/assignments";
-import { getDrawExposure, listCurrentNotificationLogsForDraw } from "@/db/queries/notifications";
+import { getDrawExposure } from "@/db/queries/notifications";
 import { AppError } from "@/lib/errors";
 
 export type EditionKind = "test" | "final";
 async function getOwnedEdition(editionId: string, adminId: string) {
-  const [row] = await db.select({ edition: drawEditions, family: families }).from(drawEditions)
-    .innerJoin(families, eq(drawEditions.familyId, families.id))
-    .where(and(eq(drawEditions.id, editionId), registeredAdmin(adminId))).limit(1);
-  return row ?? null;
+  const row = await db.query.drawEditions.findFirst({
+    where: and(eq(drawEditions.id, editionId), registeredAdmin(adminId)),
+    with: { family: true, draws: { where: ne(draws.status, "revoked"), limit: 1 } }
+  });
+  if (!row) return null;
+  const { family, draws: attempts, ...edition } = row;
+  return { edition, family, attempts };
 }
 
 export async function listOwnedEditions(adminId: string) {
@@ -191,14 +194,14 @@ export async function getEditionAppState(adminId: string, editionId: string, vie
     }
     const owned = await getOwnedEdition(editionId, adminId);
     if (!owned) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
-    const [islandRows, participantRows, attempts] = await Promise.all([
+    const attempts = owned.attempts;
+    const [islandRows, participantRows] = await Promise.all([
       view === "deliveries" ? Promise.resolve([]) : db.select({ island: familyIslands, config: editionIslandConfigs }).from(editionIslandConfigs)
         .innerJoin(familyIslands, eq(editionIslandConfigs.familyIslandId, familyIslands.id))
         .where(eq(editionIslandConfigs.editionId, editionId)),
       view === "deliveries" ? Promise.resolve([]) : db.select({ participant: participants, config: editionParticipants }).from(editionParticipants)
         .innerJoin(participants, eq(editionParticipants.participantId, participants.id))
-        .where(eq(editionParticipants.editionId, editionId)),
-      db.select().from(draws).where(and(eq(draws.editionId, editionId), ne(draws.status, "revoked"))).limit(1)
+        .where(eq(editionParticipants.editionId, editionId))
     ]);
     const currentDraw = attempts.find((attempt) => attempt.status !== "revoked") ?? null;
     let deliveries: Array<{
@@ -213,11 +216,10 @@ export async function getEditionAppState(adminId: string, editionId: string, vie
     }> = [];
     let exposure: { notifications: number; manual: number | null; opened: number } = { notifications: 0, manual: null, opened: 0 };
     if (currentDraw && view === "deliveries") {
-      const [assignmentRows, logRows] = await Promise.all([listDeliveryAssignmentsForDraw(currentDraw.id), listCurrentNotificationLogsForDraw(currentDraw.id)]);
-      const logs = new Map(logRows.map(({ log }) => [`${log.assignmentId}:${log.channel}`, log]));
-      deliveries = assignmentRows.map(({ assignment, giver, giverIsland }) => {
+      const assignmentRows = await listDeliveryAssignmentsForDraw(currentDraw.id);
+      deliveries = assignmentRows.map(({ assignment, giver, giverIsland, emailLog, whatsappLog }) => {
         const latestFor = (channel: "email" | "whatsapp") => {
-          const log = logs.get(`${assignment.id}:${channel}`);
+          const log = channel === "email" ? emailLog : whatsappLog;
           const status = log?.status;
           if (status === "pending" && log?.error?.startsWith("outcome_unknown:")) return "unknown" as const;
           return status === "sent" || status === "pending" || status === "delivered" || status === "failed" || status === "read" ? status : null;

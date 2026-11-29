@@ -2,7 +2,7 @@ import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { assignments, drawEditions, drawIslands, drawParticipants, draws, families } from "@/db/schema";
+import { assignments, drawEditions, drawIslands, drawParticipants, draws, families, notificationLogs } from "@/db/schema";
 
 export async function listAssignmentsForDraw(drawId: string) {
   return observe("db.assignments.list", { drawId }, async () => {
@@ -35,9 +35,17 @@ export async function getOwnedAssignment(assignmentId: string, adminId: string) 
 
 export async function listDeliveryAssignmentsForDraw(drawId: string) {
   return observe("db.assignments.deliveries", { drawId }, async () => {
+    type LatestLog = Pick<typeof notificationLogs.$inferSelect, "status" | "error"> | null;
+    const latestLog = (channel: "email" | "whatsapp") => sql<LatestLog>`(
+      select json_build_object('status', n.status, 'error', n.error) from notification_logs n
+      where n.assignment_id = ${assignments.id} and n.channel = ${channel}
+      order by n.created_at desc, n.id desc limit 1
+    )`;
     return db.select({
       assignment: { id: assignments.id, openedAt: assignments.openedAt, revealTokenCiphertext: sql<boolean>`${assignments.revealTokenCiphertext} is not null` },
-      giver: drawParticipants, giverIsland: drawIslands
+      giver: { name: drawParticipants.name, email: drawParticipants.email, phone: drawParticipants.phone, preferredChannel: drawParticipants.preferredChannel },
+      giverIsland: { name: drawIslands.name, representativeName: drawIslands.representativeName, representativeEmail: drawIslands.representativeEmail, representativePhone: drawIslands.representativePhone, preferredChannel: drawIslands.preferredChannel },
+      emailLog: latestLog("email"), whatsappLog: latestLog("whatsapp")
     }).from(assignments)
       .leftJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
       .leftJoin(drawIslands, eq(assignments.giverIslandId, drawIslands.id))
