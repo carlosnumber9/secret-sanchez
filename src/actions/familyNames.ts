@@ -5,6 +5,7 @@ import { lockOwnedFamily } from "@/db/locks";
 import { familyIslands, participants } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 import { familyRevision } from "@/lib/family-revision";
+import { readLockedFamilySnapshot } from "@/db/family-snapshot";
 
 export async function renameOwnedFamilyMember(adminId: string, familyId: string, input: {
   revision: string;
@@ -15,8 +16,7 @@ export async function renameOwnedFamilyMember(adminId: string, familyId: string,
   return observe("family.rename", { familyId, entityId: input.id, kind: input.kind, changedFields: ["name"] }, async () => {
     return tracedTransaction(async (tx) => {
       await lockOwnedFamily(tx, adminId, familyId);
-      const islands = await tx.select().from(familyIslands).where(eq(familyIslands.familyId, familyId)).for("update");
-      const people = await tx.select().from(participants).where(eq(participants.familyId, familyId)).for("update");
+      const { islands, participants: people } = await readLockedFamilySnapshot(tx, familyId);
       if (input.revision !== familyRevision(islands, people)) {
         throw new AppError(409, "FAMILY_DRAFT_STALE", "La familia cambió en otra operación. Conserva tus cambios y recarga antes de guardar.");
       }

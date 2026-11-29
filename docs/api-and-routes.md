@@ -40,7 +40,7 @@ no pueden retirarse. El borrado no permite que una finalización posterior recre
 
 `PATCH /api/admin/families/[id]/layout` recibe el borrador completo de unidades y personas, incluidas altas, campos editados, unidad, posición, condición de bebé e identificadores de borrados ya confirmados. Valida que el censo no haya cambiado y aplica la familia completa en una sola transacción. La interfaz usa este contrato para guardar cada acción automáticamente y serializa las peticiones con la revisión de la respuesta anterior. Los campos de contacto en edición permanecen fuera del censo enviado hasta su confirmación por pérdida de foco o por su botón de preferencia. El orden de las unidades no forma parte del contrato.
 
-`PATCH /api/admin/families/[id]/name` recibe `{ revision, kind: "island" | "participant", id, name }`. Guarda únicamente el nombre de una entidad existente de esa familia y devuelve `{ name, revision }`. Comprueba autorización y revisión bajo el mismo bloqueo de familia que el guardado completo; rechaza censos obsoletos con `409 FAMILY_DRAFT_STALE`. Este endpoint permanece disponible; la interfaz de familia utiliza actualmente el guardado serializado de `/layout` también para los nombres.
+`PATCH /api/admin/families/[id]/name` recibe `{ revision, kind: "island" | "participant", id, name }`. Guarda únicamente el nombre de una entidad existente de esa familia y devuelve `{ name, revision }`. Comprueba autorización y revisión bajo el mismo bloqueo de familia que el guardado completo; rechaza censos obsoletos con `409 FAMILY_DRAFT_STALE`. La interfaz utiliza este guardado incremental dentro de la misma cola serializada que `/layout`.
 
 ## APIs públicas
 

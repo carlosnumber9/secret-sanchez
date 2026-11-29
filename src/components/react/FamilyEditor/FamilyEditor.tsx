@@ -456,13 +456,13 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
 
   async function persistChange(update: (current: Island[]) => Island[], deletions: {
     participants?: string[]; islands?: string[];
-  } = {}) {
+  } = {}, rename?: { kind: "island" | "participant"; clientId: string }) {
     browserDebug("family.save_queued");
     setPendingCount((count) => count + 1);
     try {
       return await enqueue(async () => {
         const next = update(savedIslandsRef.current);
-        const payload = {
+        const payload = () => ({
           revision: revisionRef.current,
           islands: next.map(({ clientId, id, name, color }) => ({ clientId, id, name, color })),
           participants: next.flatMap((island) => island.participants.map((person, sortOrder) => ({
@@ -472,8 +472,13 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
           }))),
           confirmedParticipantDeletionIds: deletions.participants ?? [],
           confirmedIslandDeletionIds: deletions.islands ?? []
-        };
-        const updated = await api<{ revision: string; islands: Island[] }>(`/api/admin/families/${familyId}/layout`, "PATCH", payload);
+        });
+        const target = rename?.kind === "island"
+          ? next.find(island => island.clientId === rename.clientId)
+          : rename ? next.flatMap(island => island.participants).find(person => person.clientId === rename.clientId) : undefined;
+        const updated = target?.id && rename
+          ? { ...await api<{ revision: string }>(`/api/admin/families/${familyId}/name`, "PATCH", { revision: revisionRef.current, kind: rename.kind, id: target.id, name: target.name }), islands: next }
+          : await api<{ revision: string; islands: Island[] }>(`/api/admin/families/${familyId}/layout`, "PATCH", payload());
         browserDebug("family.saved", { islands: updated.islands.length, participants: updated.islands.reduce((total, island) => total + island.participants.length, 0) });
         savedIslandsRef.current = updated.islands;
         revisionRef.current = updated.revision;
@@ -544,7 +549,7 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
     browserDebug("action.started", { component: "FamilyEditor", action: "saveName" });
     await locked(() => persistChange((current) => kind === "island"
       ? current.map((island) => island.clientId === target.clientId ? { ...island, name } : island)
-      : updatePerson(current, target.clientId, (person) => ({ ...person, name }))));
+      : updatePerson(current, target.clientId, (person) => ({ ...person, name })), {}, { kind, clientId: target.clientId })));
   }
 
   async function saveContact(person: Participant, field: "email" | "phone", value: string, toggle: boolean) {
