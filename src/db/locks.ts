@@ -1,8 +1,8 @@
 import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
-import { drawEditions, draws, families } from "@/db/schema";
+import { drawEditions, families } from "@/db/schema";
 import { AppError } from "@/lib/errors";
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -26,10 +26,17 @@ export async function lockOwnedEdition(tx: Transaction, adminId: string, edition
 export async function withEditableEdition<T>(adminId: string, editionId: string, work: (tx: Transaction, owned: Awaited<ReturnType<typeof lockOwnedEdition>>) => Promise<T>) {
   return observe("db.edition.edit", { editionId }, async () => {
     return tracedTransaction(async (tx) => {
-      const owned = await lockOwnedEdition(tx, adminId, editionId);
-      const [current] = await tx.select({ id: draws.id }).from(draws)
-        .where(and(eq(draws.editionId, editionId), ne(draws.status, "revoked"))).limit(1);
-      if (current || owned.edition.status === "archived") throw new AppError(409, "EDITION_LOCKED", "Revoca el reparto vigente antes de cambiar una edición activa; las archivadas no se pueden editar.");
+      const [owned] = await tx.select({ edition: drawEditions, family: families }).from(drawEditions)
+        .innerJoin(families, eq(drawEditions.familyId, families.id))
+        .where(and(eq(drawEditions.id, editionId), registeredAdmin(adminId))).for("update", { of: families }).limit(1);
+      if (!owned) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
+      const [state] = await tx.select({
+        edition: drawEditions,
+        hasCurrentDraw: sql<boolean>`exists (select 1 from draws where draws.edition_id = ${drawEditions.id} and draws.status <> 'revoked')`
+      }).from(drawEditions).where(eq(drawEditions.id, editionId)).for("update").limit(1);
+      if (!state) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
+      owned.edition = state.edition;
+      if (state.hasCurrentDraw || owned.edition.status === "archived") throw new AppError(409, "EDITION_LOCKED", "Revoca el reparto vigente antes de cambiar una edición activa; las archivadas no se pueden editar.");
       return work(tx, owned);
     });
 

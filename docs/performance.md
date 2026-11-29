@@ -14,3 +14,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - Configuración de edición, compartida por página y GET de refresco: seis consultas se concentran en una lectura relacional. La exposición del reparto solo se calcula cuando existe uno vigente.
 - `GET /ediciones/[id]/sorteo`: una consulta devuelve edición, intento y recuento; no descarga el censo completo ni calcula el recuento cuando ya existe reparto.
 - Lectura de entregas, compartida por página y GET: edición e intento vigente se resuelven juntos. Con reparto, una segunda consulta obtiene asignaciones mínimas y último estado de cada canal mediante búsquedas indexadas; no transfiere filas completas del historial.
+- Edición de configuración: se evita la lectura inicial de referencia del bloqueo común, manteniendo familia antes de edición y volviendo a leer la edición después de adquirir el bloqueo para no usar un estado obsoleto.
