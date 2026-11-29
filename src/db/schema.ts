@@ -306,9 +306,37 @@ export const familiesRelations = relations(families, ({ one, many }) => ({
 
 export const drawEditionsRelations = relations(drawEditions, ({ one, many }) => ({
   family: one(families, { fields: [drawEditions.familyId], references: [families.id] }),
-  participants: many(editionParticipants),
   islandConfigs: many(editionIslandConfigs),
-  draws: many(draws)
+  participants: many(editionParticipants),
+  draws: many(draws),
+  rules: many(drawRules),
+  exclusions: many(exclusionRules)
+}));
+
+export const editionIslandConfigsRelations = relations(editionIslandConfigs, ({ one }) => ({
+  edition: one(drawEditions, { fields: [editionIslandConfigs.editionId], references: [drawEditions.id] }),
+  island: one(familyIslands, { fields: [editionIslandConfigs.familyIslandId], references: [familyIslands.id] })
+}));
+
+export const editionParticipantsRelations = relations(editionParticipants, ({ one }) => ({
+  edition: one(drawEditions, { fields: [editionParticipants.editionId], references: [drawEditions.id] }),
+  participant: one(participants, { fields: [editionParticipants.participantId], references: [participants.id] })
+}));
+
+export const drawRulesRelations = relations(drawRules, ({ one }) => ({
+  edition: one(drawEditions, { fields: [drawRules.editionId], references: [drawEditions.id] })
+}));
+
+export const exclusionRulesRelations = relations(exclusionRules, ({ one }) => ({
+  edition: one(drawEditions, { fields: [exclusionRules.editionId], references: [drawEditions.id] })
+}));
+
+export const familyIslandsRelations = relations(familyIslands, ({ one }) => ({
+  family: one(families, { fields: [familyIslands.familyId], references: [families.id] })
+}));
+
+export const participantsRelations = relations(participants, ({ one }) => ({
+  family: one(families, { fields: [participants.familyId], references: [families.id] })
 }));
 
 export const drawsRelations = relations(draws, ({ one, many }) => ({

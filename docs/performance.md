@@ -10,3 +10,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - Acceso común a Postgres: dos conexiones por instancia permiten ejecutar lecturas independientes sin serializarlas todas. `DATABASE_POOL_SIZE=1..5` permite ajustar el presupuesto según el pooler de Supabase y las instancias; las consultas de una transacción siguen compartiendo conexión. No se ha cambiado la configuración del proveedor.
 - `GET /`: familia e historial se obtienen en una consulta relacional, sin un viaje previo para resolver la familia.
 - Lectura de censo compartida por `/familia` y `GET /api/admin/family`: una consulta relacional reemplaza tres viajes; la proyección agrupa participantes en una pasada.
+- Relaciones de edición: metadatos de Drizzle para consultas correlacionadas en un solo viaje. No son cambios de schema SQL y no requieren migraciones.
