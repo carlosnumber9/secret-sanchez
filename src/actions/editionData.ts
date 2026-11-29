@@ -1,6 +1,6 @@
 import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
-import { availableDeliveryChannel, participantPhoneIsValid } from "@/lib/contact";
+import { availableDeliveryChannel, participantPhoneIsValid, phonePattern } from "@/lib/contact";
 import { lockOwnedEdition, lockOwnedFamily, withEditableEdition } from "@/db/locks";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
@@ -10,7 +10,6 @@ import {
   draws,
   editionIslandConfigs,
   editionParticipants,
-  exclusionRules,
   families,
   familyIslands,
   participants
@@ -67,26 +66,19 @@ export async function createOwnedEdition(adminId: string, input: { familyId: str
         if (existing) throw new AppError(409, "FINAL_EDITION_EXISTS", "Ya existe una edición definitiva para este año.");
       }
       const [edition] = await tx.insert(drawEditions).values({ ...input, status: "ready", createdByAdminId: adminId }).returning();
-      const [islands, people] = await Promise.all([
-        tx.select({ id: familyIslands.id }).from(familyIslands).where(eq(familyIslands.familyId, input.familyId)),
-        tx.select({
-          id: participants.id,
-          isBaby: participants.isBaby,
-          preferredChannel: participants.preferredChannel,
-          email: participants.email,
-          phone: participants.phone
-        }).from(participants).where(eq(participants.familyId, input.familyId))
-      ]);
-      if (islands.length) await tx.insert(editionIslandConfigs).values(islands.map(({ id }) => ({ editionId: edition.id, familyIslandId: id, enabled: true })));
-      if (people.length) await tx.insert(editionParticipants).values(people.map((person) => ({
-        editionId: edition.id,
-        participantId: person.id,
-        enabled: true,
-        canGive: !person.isBaby,
-        canReceive: true,
-        isBaby: person.isBaby,
-        preferredChannel: person.isBaby ? null : availableDeliveryChannel(person.preferredChannel, Boolean(person.email), participantPhoneIsValid(person.phone ?? ""))
-      })));
+      await tx.execute(sql`insert into edition_island_configs (edition_id, family_island_id, enabled)
+        select ${edition.id}::uuid, id, true from family_islands where family_id = ${input.familyId}::uuid`);
+      await tx.execute(sql`insert into edition_participants
+        (edition_id, participant_id, enabled, can_give, can_receive, is_baby, preferred_channel)
+        select ${edition.id}::uuid, id, true, not is_baby, true, is_baby,
+          (case
+            when is_baby then null
+            when preferred_channel = 'both' and coalesce(email, '') <> '' and phone ~ ${phonePattern.source} then 'both'
+            when preferred_channel in ('email', 'both') and coalesce(email, '') <> '' then 'email'
+            when preferred_channel in ('whatsapp', 'both') and phone ~ ${phonePattern.source} then 'whatsapp'
+            else null
+          end)::preferred_channel
+        from participants where family_id = ${input.familyId}::uuid`);
       await tx.insert(drawRules).values({ editionId: edition.id, type: "NO_SAME_ISLAND", enabled: true, config: {} });
       return edition;
     });
