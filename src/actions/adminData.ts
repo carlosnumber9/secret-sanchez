@@ -142,27 +142,18 @@ export async function createOwnedParticipant(adminId: string, input: {
         .where(and(eq(familyIslands.id, input.familyIslandId), eq(familyIslands.familyId, input.familyId), registeredAdmin(adminId))).limit(1);
       if (!owned) throw new AppError(403, "ISLAND_FORBIDDEN", "No puedes añadir personas a este núcleo.");
 
-      const [lastPosition] = await tx.select({ value: sql<number>`coalesce(max(${participants.sortOrder}), -1)::int` })
-        .from(participants).where(eq(participants.familyIslandId, input.familyIslandId));
       const [participant] = await tx.insert(participants).values({
         ...input,
         email: input.isBaby ? null : input.email || null,
         phone: input.isBaby ? null : input.phone || null,
         preferredChannel: input.isBaby ? null : input.preferredChannel ?? "email",
-        sortOrder: lastPosition.value + 1
+        sortOrder: sql`(select coalesce(max(sort_order), -1) + 1 from participants where family_island_id = ${input.familyIslandId}::uuid)`
       }).returning();
-      const editions = await tx.select({ id: drawEditions.id }).from(drawEditions).where(eq(drawEditions.familyId, input.familyId));
-      if (editions.length) {
-        await tx.insert(editionParticipants).values(editions.map(({ id }) => ({
-          editionId: id,
-          participantId: participant.id,
-          enabled: false,
-          canGive: !participant.isBaby,
-          canReceive: true,
-          isBaby: participant.isBaby,
-          preferredChannel: participant.isBaby ? null : participant.preferredChannel
-        })));
-      }
+      await tx.execute(sql`insert into edition_participants
+        (edition_id, participant_id, enabled, can_give, can_receive, is_baby, preferred_channel)
+        select id, ${participant.id}::uuid, false, ${!participant.isBaby}, true, ${participant.isBaby},
+          ${participant.isBaby ? null : participant.preferredChannel}::preferred_channel
+        from draw_editions where family_id = ${input.familyId}::uuid`);
       return participant;
     });
 
