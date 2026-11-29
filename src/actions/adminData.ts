@@ -45,16 +45,29 @@ export async function getAdminAppState(adminId: string, include: { census?: bool
       const { editions, ...family } = row;
       return { family, group: family, islands: [], participants: [], editions: include.editions === false ? [] : editions, revision: null };
     }
+    if (include.editions === false) {
+      const row = await db.query.families.findFirst({
+        where: registeredAdmin(adminId),
+        orderBy: families.createdAt,
+        with: {
+          islands: { orderBy: familyIslands.createdAt },
+          participants: { orderBy: [participants.familyIslandId, participants.sortOrder, participants.createdAt] }
+        }
+      });
+      if (!row) return { family: null, group: null, islands: [], participants: [], editions: [], revision: null };
+      const { islands, participants: people, ...family } = row;
+      return { family, group: family, islands, participants: people, editions: [], revision: familyRevision(islands, people) };
+    }
     const family = await getActiveFamilyGroupForAdmin(adminId);
     if (!family) return { family: null, group: null, islands: [], participants: [], editions: [], revision: null };
 
     const [islands, people, editions] = await Promise.all([
-      include.census === false ? Promise.resolve([]) : listFamilyIslands(family.id),
-      include.census === false ? Promise.resolve([]) : listParticipants(family.id),
-      include.editions === false ? Promise.resolve([]) : db.select().from(drawEditions).where(eq(drawEditions.familyId, family.id))
+      listFamilyIslands(family.id),
+      listParticipants(family.id),
+      db.select().from(drawEditions).where(eq(drawEditions.familyId, family.id))
         .orderBy(desc(drawEditions.year), desc(drawEditions.createdAt))
     ]);
-    return { family, group: family, islands, participants: people, editions, revision: include.census === false ? null : familyRevision(islands, people) };
+    return { family, group: family, islands, participants: people, editions, revision: familyRevision(islands, people) };
 
   }, r => ({ familyId: r.family?.id, islandCount: r.islands.length, participantCount: r.participants.length, editionCount: r.editions.length }));
 }
