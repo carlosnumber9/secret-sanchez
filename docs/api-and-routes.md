@@ -22,6 +22,7 @@
 - Ediciones: `GET|POST /api/admin/editions`, `GET|PATCH|DELETE /api/admin/editions/[id]`. La lectura devuelve el modelo de configuración, intento vigente, exposición e historial de anulaciones, sin contactos ni secretos de revelación.
 - Reglas: `PUT /api/admin/editions/[id]/rules`, con `noSameIsland` y hasta 500 pares dirigidos `exclusions`.
 - Configuración: `PATCH /api/admin/editions/[id]/islands/[islandId]` y `PATCH /api/admin/editions/[id]/participants/[participantId]`.
+  El PATCH de participante acepta uno o varios de `enabled`, `canGive`, `canReceive` y `preferredChannel`; rechaza objetos vacíos o campos adicionales y valida la configuración efectiva bajo bloqueo. La interfaz envía solo la diferencia y revierte el cambio visual si el servidor lo rechaza.
 - Intentos: `POST /api/admin/editions/[id]/draws/generate` y `POST /api/admin/editions/[id]/draws/[drawId]/revoke`.
 - Estados de entrega: `GET /api/admin/editions/[id]/deliveries`, con `deliveries` y `drawId` (o `null` si no hay reparto vigente).
 - Entrega: `POST /api/admin/editions/[id]/notifications/send` y `POST /api/admin/notifications/manual`.

@@ -141,23 +141,27 @@ export async function updateEditionIsland(adminId: string, editionId: string, is
   }, undefined);
 }
 
-export async function updateEditionParticipant(adminId: string, editionId: string, participantId: string, input: { enabled: boolean; canGive: boolean; canReceive: boolean; preferredChannel: "email" | "whatsapp" | "both" | null }) {
+export async function updateEditionParticipant(adminId: string, editionId: string, participantId: string, input: Partial<{ enabled: boolean; canGive: boolean; canReceive: boolean; preferredChannel: "email" | "whatsapp" | "both" | null }>) {
   return observe("edition.participant", { editionId, participantId, changedFields: Object.keys(input), enabled: input.enabled, canGive: input.canGive, canReceive: input.canReceive, channel: input.preferredChannel ?? undefined }, async () => {
     return withEditableEdition(adminId, editionId, async (tx, owned) => {
       const [person] = await tx.select({
         isBaby: participants.isBaby,
         email: participants.email,
-        phone: participants.phone
+        phone: participants.phone,
+        config: editionParticipants
       }).from(participants)
+        .innerJoin(editionParticipants, and(eq(editionParticipants.participantId, participants.id), eq(editionParticipants.editionId, editionId)))
         .where(and(eq(participants.id, participantId), eq(participants.familyId, owned.family.id))).limit(1);
       if (!person) throw new AppError(404, "PARTICIPANT_NOT_FOUND", "No se ha encontrado la persona.");
-      if (person.isBaby && (input.canGive || !input.canReceive || input.preferredChannel !== null)) {
+      const next = { ...person.config, ...input };
+      if (person.isBaby && (next.canGive || !next.canReceive || next.preferredChannel !== null)) {
         throw new AppError(422, "INVALID_BABY_CONFIGURATION", "Un bebé activo recibe, no regala y no tiene canal de contacto.");
       }
-      if (input.preferredChannel !== availableDeliveryChannel(input.preferredChannel, Boolean(person.email), participantPhoneIsValid(person.phone ?? ""))) {
+      if (next.preferredChannel !== availableDeliveryChannel(next.preferredChannel === "manual" ? null : next.preferredChannel, Boolean(person.email), participantPhoneIsValid(person.phone ?? ""))) {
         throw new AppError(422, "MISSING_DELIVERY_CONTACT", "Ese canal no está disponible hasta que añadas el contacto en Familia.");
       }
-      if (input.enabled && !input.canGive && !input.canReceive) throw new AppError(422, "PARTICIPANT_WITHOUT_ROLE", "Una persona activa debe regalar, recibir o ambas cosas.");
+      if (next.enabled && !next.canGive && !next.canReceive) throw new AppError(422, "PARTICIPANT_WITHOUT_ROLE", "Una persona activa debe regalar, recibir o ambas cosas.");
+      if (Object.entries(input).every(([key, value]) => person.config[key as keyof typeof input] === value)) return person.config;
       const [config] = await tx.update(editionParticipants).set({ ...input, updatedAt: new Date() })
         .where(and(eq(editionParticipants.editionId, editionId), eq(editionParticipants.participantId, participantId))).returning();
       if (!config) throw new AppError(404, "PARTICIPANT_CONFIG_NOT_FOUND", "La persona no pertenece a esta edición.");

@@ -116,6 +116,19 @@ test("concurrent generation produces exactly one current draw and locks editing"
   await assert.rejects(updateOwnedEdition(crypto.randomUUID(), data.edition.id, { name: "Foreign" }), { code: "EDITION_NOT_FOUND" });
 }));
 
+test("partial participant options preserve other fields, reject invalid roles and avoid no-op writes", async () => fixture(async (data) => {
+  const [before] = await db.select().from(s.editionParticipants).where(eq(s.editionParticipants.participantId, data.people[0].id));
+  const unchanged = await updateEditionParticipant(data.admin.id, data.edition.id, data.people[0].id, { enabled: true });
+  assert.equal(unchanged.updatedAt.getTime(), before.updatedAt.getTime());
+  const changed = await updateEditionParticipant(data.admin.id, data.edition.id, data.people[0].id, { canGive: false });
+  assert.equal(changed.canReceive, true);
+  assert.equal(changed.preferredChannel, "email");
+  await assert.rejects(updateEditionParticipant(data.admin.id, data.edition.id, data.people[0].id, { canReceive: false }), { code: "PARTICIPANT_WITHOUT_ROLE" });
+  const disabled = await updateEditionParticipant(data.admin.id, data.edition.id, data.people[0].id, { enabled: false, canReceive: false });
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.canReceive, false);
+}));
+
 test("notification reservation and concurrent status events preserve invariants", async () => fixture(async (data) => {
   const { draw } = await generation(data);
   const [assignment] = await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id));

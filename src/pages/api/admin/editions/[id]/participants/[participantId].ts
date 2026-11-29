@@ -8,7 +8,7 @@ const schema = z.object({
   canGive: z.boolean(),
   canReceive: z.boolean(),
   preferredChannel: z.enum(["email", "whatsapp", "both"]).nullable()
-});
+}).partial().strict().refine(value => Object.keys(value).length > 0);
 export const PATCH: APIRoute = async ({ locals, params, request }) => {
   try {
     const editionId = z.uuid().parse(params.id);
