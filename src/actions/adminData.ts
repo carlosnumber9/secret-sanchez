@@ -465,14 +465,11 @@ async function deleteDrawsForParticipants(tx: Parameters<Parameters<typeof db.tr
   if (drawIds.length) await tx.delete(draws).where(inArray(draws.id, drawIds));
   const editionIds = [...new Set(impacted.map(({ editionId }) => editionId))];
   logCommitted("family.history_deleted", { affectedDraws: drawIds.length, affectedEditions: editionIds.length });
-  for (const editionId of editionIds) {
-    const [current] = await tx.select({ status: draws.status }).from(draws)
-      .where(and(eq(draws.editionId, editionId), ne(draws.status, "revoked"))).limit(1);
-    await tx.update(drawEditions).set({
-      status: current ? (current.status === "sent" ? "sent" : "drawn") : "ready",
-      updatedAt: new Date()
-    }).where(eq(drawEditions.id, editionId));
-  }
+  if (editionIds.length) await tx.update(drawEditions).set({
+    status: sql`coalesce((select case when d.status = 'sent' then 'sent' else 'drawn' end
+      from draws d where d.edition_id = draw_editions.id and d.status <> 'revoked' limit 1), 'ready')::edition_status`,
+    updatedAt: new Date()
+  }).where(inArray(drawEditions.id, editionIds));
   return editionIds;
 }
 

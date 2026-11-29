@@ -24,3 +24,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `POST /api/admin/islands`: crea las configuraciones de ediciones mediante INSERT SELECT, sin descargar IDs ni construir el producto en JavaScript.
 - `POST /api/admin/participants`: calcula la posición dentro del INSERT y propaga configuraciones mediante INSERT SELECT, ahorrando dos viajes con ediciones existentes.
 - `PATCH /api/admin/islands/[id]`: evita repetir la lectura/autorización después de bloquear la familia; UPDATE RETURNING conserva el rechazo de unidades desaparecidas.
+- `DELETE /api/admin/participants/[id]`: recalcula los estados de todas las ediciones afectadas en un UPDATE correlacionado, en lugar de dos viajes por edición. El helper también sirve a bajas desde layout/unidades.
