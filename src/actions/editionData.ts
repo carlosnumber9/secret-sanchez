@@ -149,18 +149,39 @@ export async function updateEditionParticipant(adminId: string, editionId: strin
 
 export async function getEditionAppState(adminId: string, editionId: string, view: "configuration" | "draw" | "deliveries" = "configuration") {
   return observe("edition.state", { editionId, view }, async () => {
+    if (view === "configuration") {
+      const row = await db.query.drawEditions.findFirst({
+        where: and(eq(drawEditions.id, editionId), registeredAdmin(adminId)),
+        with: {
+          family: true,
+          islandConfigs: { with: { island: true } },
+          participants: { with: { participant: true } },
+          draws: { orderBy: desc(draws.attemptNumber) },
+          rules: true,
+          exclusions: true
+        }
+      });
+      if (!row) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
+      const { family, islandConfigs, participants: people, draws: attempts, rules, exclusions, ...edition } = row;
+      const currentDraw = attempts.find(attempt => attempt.status !== "revoked") ?? null;
+      const exposure = currentDraw ? await getDrawExposure(currentDraw.id) : { notifications: 0, manual: null, opened: 0 };
+      return {
+        edition, family,
+        islands: islandConfigs.map(({ island, ...config }) => ({ island, config })),
+        participants: people.map(({ participant, ...config }) => ({ participant, config })),
+        attempts, currentDraw, rules, exclusions, deliveries: [], exposure
+      };
+    }
     const owned = await getOwnedEdition(editionId, adminId);
     if (!owned) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
-    const [islandRows, participantRows, attempts, rules, exclusions] = await Promise.all([
+    const [islandRows, participantRows, attempts] = await Promise.all([
       view === "deliveries" ? Promise.resolve([]) : db.select({ island: familyIslands, config: editionIslandConfigs }).from(editionIslandConfigs)
         .innerJoin(familyIslands, eq(editionIslandConfigs.familyIslandId, familyIslands.id))
         .where(eq(editionIslandConfigs.editionId, editionId)),
       view === "deliveries" ? Promise.resolve([]) : db.select({ participant: participants, config: editionParticipants }).from(editionParticipants)
         .innerJoin(participants, eq(editionParticipants.participantId, participants.id))
         .where(eq(editionParticipants.editionId, editionId)),
-      db.select().from(draws).where(and(eq(draws.editionId, editionId), view === "configuration" ? undefined : ne(draws.status, "revoked"))).orderBy(desc(draws.attemptNumber)),
-      view !== "configuration" ? Promise.resolve([]) : db.select().from(drawRules).where(eq(drawRules.editionId, editionId)),
-      view !== "configuration" ? Promise.resolve([]) : db.select().from(exclusionRules).where(eq(exclusionRules.editionId, editionId))
+      db.select().from(draws).where(and(eq(draws.editionId, editionId), ne(draws.status, "revoked"))).limit(1)
     ]);
     const currentDraw = attempts.find((attempt) => attempt.status !== "revoked") ?? null;
     let deliveries: Array<{
@@ -174,7 +195,6 @@ export async function getEditionAppState(adminId: string, editionId: string, vie
       opened: boolean;
     }> = [];
     let exposure: { notifications: number; manual: number | null; opened: number } = { notifications: 0, manual: null, opened: 0 };
-    if (currentDraw && view === "configuration") exposure = await getDrawExposure(currentDraw.id);
     if (currentDraw && view === "deliveries") {
       const [assignmentRows, logRows] = await Promise.all([listDeliveryAssignmentsForDraw(currentDraw.id), listCurrentNotificationLogsForDraw(currentDraw.id)]);
       const logs = new Map(logRows.map(({ log }) => [`${log.assignmentId}:${log.channel}`, log]));
@@ -203,7 +223,7 @@ export async function getEditionAppState(adminId: string, editionId: string, vie
         };
       });
     }
-    return { ...owned, islands: islandRows, participants: participantRows, attempts, currentDraw, rules, exclusions, deliveries, exposure };
+    return { ...owned, islands: islandRows, participants: participantRows, attempts, currentDraw, rules: [], exclusions: [], deliveries, exposure };
 
   }, r => ({ familyId: r.family.id, participantCount: r.participants.length, islandCount: r.islands.length, drawId: r.currentDraw?.id, rowCount: r.deliveries.length }));
 }

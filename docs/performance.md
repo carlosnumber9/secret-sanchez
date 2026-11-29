@@ -11,3 +11,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `GET /`: familia e historial se obtienen en una consulta relacional, sin un viaje previo para resolver la familia.
 - Lectura de censo compartida por `/familia` y `GET /api/admin/family`: una consulta relacional reemplaza tres viajes; la proyección agrupa participantes en una pasada.
 - Relaciones de edición: metadatos de Drizzle para consultas correlacionadas en un solo viaje. No son cambios de schema SQL y no requieren migraciones.
+- Configuración de edición, compartida por página y GET de refresco: seis consultas se concentran en una lectura relacional. La exposición del reparto solo se calcula cuando existe uno vigente.
