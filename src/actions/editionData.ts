@@ -110,20 +110,19 @@ export async function deleteOwnedEdition(adminId: string, editionId: string, con
 export async function updateEditionIsland(adminId: string, editionId: string, islandId: string, input: { enabled?: boolean; representativeParticipantId?: string | null }) {
   return observe("edition.island", { editionId, islandId, changedFields: Object.keys(input), enabled: input.enabled, representativeParticipantId: input.representativeParticipantId ?? undefined }, async () => {
     return withEditableEdition(adminId, editionId, async (tx, owned) => {
-      const [island] = await tx.select({ id: familyIslands.id }).from(familyIslands)
-        .where(and(eq(familyIslands.id, islandId), eq(familyIslands.familyId, owned.family.id))).limit(1);
+      const [island] = await tx.select({
+        config: editionIslandConfigs,
+        representativeValid: input.representativeParticipantId ? sql<boolean>`exists (
+          select 1 from participants p join edition_participants ep on ep.participant_id = p.id
+          where p.id = ${input.representativeParticipantId}::uuid and p.family_island_id = ${islandId}::uuid
+            and not p.is_baby and ep.edition_id = ${editionId}::uuid and ep.enabled
+        )` : sql<boolean>`true`
+      }).from(editionIslandConfigs)
+        .innerJoin(familyIslands, eq(editionIslandConfigs.familyIslandId, familyIslands.id))
+        .where(and(eq(editionIslandConfigs.editionId, editionId), eq(familyIslands.id, islandId), eq(familyIslands.familyId, owned.family.id))).limit(1);
       if (!island) throw new AppError(404, "ISLAND_NOT_FOUND", "El núcleo no pertenece a esta edición.");
-      if (input.representativeParticipantId) {
-        const [representative] = await tx.select({ id: participants.id }).from(participants)
-          .innerJoin(editionParticipants, and(eq(editionParticipants.participantId, participants.id), eq(editionParticipants.editionId, editionId)))
-          .where(and(
-            eq(participants.id, input.representativeParticipantId),
-            eq(participants.familyIslandId, islandId),
-            eq(participants.isBaby, false),
-            eq(editionParticipants.enabled, true)
-          )).limit(1);
-        if (!representative) throw new AppError(422, "INVALID_ISLAND_REPRESENTATIVE", "El representante debe ser un adulto activo de la unidad.");
-      }
+      if (!island.representativeValid) throw new AppError(422, "INVALID_ISLAND_REPRESENTATIVE", "El representante debe ser un adulto activo de la unidad.");
+      if (Object.entries(input).every(([key, value]) => island.config[key as keyof typeof input] === value)) return island.config;
       const [config] = await tx.update(editionIslandConfigs).set({ ...input, updatedAt: new Date() })
         .where(and(eq(editionIslandConfigs.editionId, editionId), eq(editionIslandConfigs.familyIslandId, islandId))).returning();
       if (!config) throw new AppError(404, "ISLAND_CONFIG_NOT_FOUND", "No se ha encontrado la configuración del núcleo.");

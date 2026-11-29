@@ -85,9 +85,11 @@ export default function EditionConfigurator({ editionId, initialIslands, initial
   }
 
   async function changeIsland(island: Island, changes: Partial<Island>) {
+    if (pendingRef.current.has(`island:${island.id}`)) return;
     browserDebug("action.started", { component: "EditionConfigurator", action: "changeIsland" });
-    if (await patch(`island:${island.id}`, `/api/admin/editions/${editionId}/islands/${island.id}`, changes)) {
-      setIslands((current) => current.map((item) => item.id === island.id ? { ...item, ...changes } : item));
+    setIslands(current => current.map(item => item.id === island.id ? { ...item, ...changes } : item));
+    if (!await patch(`island:${island.id}`, `/api/admin/editions/${editionId}/islands/${island.id}`, changes)) {
+      setIslands(current => current.map(item => item.id === island.id ? island : item));
     }
   }
 

@@ -30,3 +30,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `GET /api/admin/islands/[id]/deletion-impact`: cuenta y selecciona integrantes dentro del agregado SQL, sin descargar sus IDs; autorización y resultado salen en un solo viaje.
 - `POST /api/admin/editions`: configura unidades y personas mediante dos INSERT SELECT, sin transferir el censo al servidor. La selección de canal respeta contactos disponibles y el mismo patrón telefónico.
 - `PUT /api/admin/editions/[id]/rules`: compara reglas/exclusiones bajo bloqueo y escribe solo las colecciones modificadas; no descarga miembros cuando no se solicitan exclusiones. Conserva contadores internos.
+- `PATCH /api/admin/editions/[id]/islands/[islandId]`: une configuración y validación de representante, evita UPDATE sin cambios y responde visualmente de forma optimista con reversión si falla.
