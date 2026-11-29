@@ -101,10 +101,8 @@ export async function createOwnedIsland(adminId: string, input: { familyId: stri
     return tracedTransaction(async (tx) => {
       const family = await lockOwnedFamily(tx, adminId, input.familyId);
       const [island] = await tx.insert(familyIslands).values(input).returning();
-      const editions = await tx.select({ id: drawEditions.id }).from(drawEditions).where(eq(drawEditions.familyId, family.id));
-      if (editions.length) {
-        await tx.insert(editionIslandConfigs).values(editions.map(({ id }) => ({ editionId: id, familyIslandId: island.id, enabled: true })));
-      }
+      await tx.execute(sql`insert into edition_island_configs (edition_id, family_island_id, enabled)
+        select id, ${island.id}::uuid, true from draw_editions where family_id = ${family.id}::uuid`);
       return island;
     });
 
