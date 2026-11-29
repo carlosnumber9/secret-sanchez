@@ -1,4 +1,8 @@
-<div class="three-gift-background" data-three-gift-background aria-hidden="true">
+---
+interface Props { animated?: boolean }
+const { animated = true } = Astro.props;
+---
+<div class="three-gift-background" data-three-gift-background data-animated={String(animated)} aria-hidden="true">
   <img class="static-gift" src="/favicon.svg" alt="" width="120" height="120" />
   <canvas data-three-gift-canvas></canvas>
 </div>
@@ -6,7 +10,7 @@
 <script>
   import { browserDebug } from "@/lib/browser-debug";
   const root = document.querySelector<HTMLElement>("[data-three-gift-background]");
-  if (root) {
+  if (root?.dataset.animated === "true") {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const smallScreen = window.matchMedia("(max-width: 640px)");
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;

@@ -7,9 +7,10 @@ interface Props {
   title: string;
   description?: string;
   showLogout?: boolean;
+  animatedBackground?: boolean;
 }
 
-const { title, description = "Amigo Invisible familiar para Reyes.", showLogout = false } = Astro.props;
+const { title, description = "Amigo Invisible familiar para Reyes.", showLogout = false, animatedBackground = true } = Astro.props;
 ---
 
 <!doctype html>
@@ -30,7 +31,7 @@ const { title, description = "Amigo Invisible familiar para Reyes.", showLogout 
     <script>
       import "@/lib/browser-diagnostics";
     </script>
-    <ThreeGiftBackground />
+    <ThreeGiftBackground animated={animatedBackground} />
     <div class="app-content-layer">
       <slot />
       <Footer showLogout={showLogout} />
