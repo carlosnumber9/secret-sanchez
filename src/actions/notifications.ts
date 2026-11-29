@@ -4,8 +4,9 @@ import { recordAuditEvent } from "@/services/audit/recordEvent";
 import { and, eq, ne } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
 import { drawEditions, draws, families } from "@/db/schema";
-import { claimNotificationAttempt, listCurrentNotificationLogsForDraw, updateNotificationLog } from "@/db/queries/notifications";
-import { getOwnedAssignment, listAssignmentsForDraw } from "@/db/queries/assignments";
+import { claimNotificationAttempt, updateNotificationLog } from "@/db/queries/notifications";
+import { getOwnedAssignment } from "@/db/queries/assignments";
+import { hasNotificationCoverage, readNotificationBatch } from "@/db/queries/notificationBatch";
 import { AppError } from "@/lib/errors";
 import { getEnv } from "@/lib/env";
 import { buildRevealUrl, decryptRevealToken } from "@/lib/tokens";
@@ -29,8 +30,6 @@ type SendInput = {
   drawId?: string;
 };
 
-const successfulStatuses = new Set(["sent", "delivered", "read", "opened"]);
-
 export async function sendAdminNotifications(input: SendInput, transports = { email: sendEmailNotification, whatsapp: sendWhatsappNotification }) {
   return observe("notification.batch", { editionId: input.editionId, batchId: input.idempotencyKey, mode: input.mode, scope: input.scope, cursor: input.cursor ?? 0 }, async () => {
     const [owned] = await db.select({ edition: drawEditions, draw: draws })
@@ -46,10 +45,8 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
     const env = getEnv();
     if (env.environment !== "production" && owned.edition.kind !== "test") throw new AppError(403, "NON_PRODUCTION_DELIVERY", "Fuera de Production solo se permiten ediciones de prueba.");
     if (env.environment !== "production" && !env.notificationTestEmail) throw new AppError(422, "TEST_EMAIL_REQUIRED", "Configura el destinatario seguro de pruebas.");
-    const allRows = (await listAssignmentsForDraw(owned.draw.id)).sort((a, b) => a.assignment.id.localeCompare(b.assignment.id));
-    const selectedIds = new Set(input.assignmentIds ?? []);
-    const rows = input.scope === "selected" ? allRows.filter(({ assignment }) => selectedIds.has(assignment.id)) : allRows;
-    if (input.scope === "selected" && !rows.length) throw new AppError(422, "EMPTY_NOTIFICATION_SELECTION", "Selecciona al menos una entrega.");
+    const { total, selectedCount, batch } = await readNotificationBatch(owned.draw.id, input.scope === "selected" ? input.assignmentIds ?? [] : undefined, input.cursor ?? 0);
+    if (input.scope === "selected" && !selectedCount) throw new AppError(422, "EMPTY_NOTIFICATION_SELECTION", "Selecciona al menos una entrega.");
     const { appUrl, kapsoTestRecipientPhone } = env;
     let sent = 0;
     let failed = 0;
@@ -57,13 +54,7 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
     let unknown = 0;
     let retryAfterSeconds = 0;
     let nextSendAt = Date.now();
-    const jobs = rows.flatMap((row) => {
-      const channel = row.giver?.preferredChannel ?? row.giverIsland?.preferredChannel;
-      const channels: Array<"email" | "whatsapp"> = channel === "both" ? ["email", "whatsapp"] : channel === "email" || channel === "whatsapp" ? [channel] : [];
-      return channels.map((deliveryChannel) => ({ row, deliveryChannel }));
-    });
-    const cursor = Math.min(input.cursor ?? 0, jobs.length);
-    const batch = jobs.slice(cursor, cursor + 4);
+    const cursor = Math.min(input.cursor ?? 0, total);
     await mapConcurrent(batch, 2, async ({ row: { assignment, giver, giverIsland }, deliveryChannel }) => observe("notification.delivery", { assignmentId: assignment.id, channel: deliveryChannel }, async () => {
       if (retryAfterSeconds) { skipped++; logger.info("notification.job", { result: "skipped", reason: "cooldown" }); return; }
       if (!assignment.revealTokenCiphertext) { skipped++; logger.info("notification.job", { result: "skipped", reason: "missing_ciphertext" }); return; }
@@ -119,9 +110,7 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
       }
     }, undefined, { provider: true }));
 
-    const currentLogs = (await listCurrentNotificationLogsForDraw(owned.draw.id)).map(({ log }) => log);
-    const coveredAssignments = new Set(currentLogs.filter((log) => log.channel !== "manual" && successfulStatuses.has(log.status)).map((log) => log.assignmentId));
-    const allCovered = allRows.length > 0 && allRows.every(({ assignment }) => coveredAssignments.has(assignment.id));
+    const allCovered = await hasNotificationCoverage(owned.draw.id);
     let finalized = false;
     if (allCovered) {
       addLogFields({ stage: "finalization" });
@@ -136,7 +125,7 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
       });
     }
     const end = cursor + batch.length;
-    return { drawId: owned.draw.id, sent, failed, skipped, unknown, retryAfterSeconds, nextCursor: retryAfterSeconds ? cursor : end < jobs.length ? end : null, processed: end, total: jobs.length, redirected: owned.edition.kind === "test", allCovered: finalized };
+    return { drawId: owned.draw.id, sent, failed, skipped, unknown, retryAfterSeconds, nextCursor: retryAfterSeconds ? cursor : end < total ? end : null, processed: end, total, redirected: owned.edition.kind === "test", allCovered: finalized };
 
   }, r => ({ drawId: r.drawId, sent: r.sent, failed: r.failed, skipped: r.skipped, unknown: r.unknown, retryAfterSeconds: r.retryAfterSeconds, nextCursor: r.nextCursor ?? undefined, processed: r.processed, total: r.total, redirected: r.redirected, allCovered: r.allCovered }), { provider: true });
 }
