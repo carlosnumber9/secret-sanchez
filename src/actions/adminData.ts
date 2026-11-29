@@ -531,15 +531,13 @@ export async function deleteOwnedIsland(adminId: string, islandId: string, input
         const [target] = await tx.select({ id: familyIslands.id }).from(familyIslands)
           .where(and(eq(familyIslands.id, input.targetIslandId), eq(familyIslands.familyId, owned.island.familyId))).limit(1);
         if (!target) throw new AppError(422, "TARGET_ISLAND_INVALID", "El núcleo de destino no pertenece a esta familia.");
-        const [lastPosition] = await tx.select({ value: sql<number>`coalesce(max(${participants.sortOrder}), -1)::int` })
-          .from(participants).where(eq(participants.familyIslandId, target.id));
-        for (const [index, person] of people.entries()) {
-          await tx.update(participants).set({
-            familyIslandId: target.id,
-            sortOrder: lastPosition.value + index + 1,
-            updatedAt: new Date()
-          }).where(eq(participants.id, person.id));
-        }
+        if (people.length) await tx.execute(sql`
+          with base as (select coalesce(max(sort_order), -1) + 1 as position from participants where family_island_id = ${target.id}::uuid)
+          update participants p set family_island_id = ${target.id}::uuid,
+            sort_order = base.position + moving.position, updated_at = now()
+          from base, jsonb_to_recordset(${JSON.stringify(people.map((person, position) => ({ id: person.id, position })))}::jsonb) as moving(id uuid, position int)
+          where p.id = moving.id and p.family_id = ${owned.island.familyId}::uuid
+        `);
       } else {
         if (people.length && input.confirmation !== "ELIMINAR UNIDAD") throw new AppError(400, "CONFIRMATION_REQUIRED", "Escribe ELIMINAR UNIDAD para confirmar.");
         await lockFamilyEditions(tx, owned.island.familyId);
