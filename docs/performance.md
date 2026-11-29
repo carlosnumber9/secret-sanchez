@@ -23,3 +23,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `PATCH /api/admin/participants/[id]`: contactos incrementales desde la cola del censo, con familia y revisión verificadas en servidor. Los cambios de bebé sincronizan todas las ediciones editables en un UPDATE, sin bucles ni lectura global de repartos.
 - `POST /api/admin/islands`: crea las configuraciones de ediciones mediante INSERT SELECT, sin descargar IDs ni construir el producto en JavaScript.
 - `POST /api/admin/participants`: calcula la posición dentro del INSERT y propaga configuraciones mediante INSERT SELECT, ahorrando dos viajes con ediciones existentes.
+- `PATCH /api/admin/islands/[id]`: evita repetir la lectura/autorización después de bloquear la familia; UPDATE RETURNING conserva el rechazo de unidades desaparecidas.

@@ -113,12 +113,9 @@ export async function updateOwnedIsland(adminId: string, islandId: string, input
   return observe("island.update", { islandId, changedFields: Object.keys(input) }, async () => {
     return tracedTransaction(async (tx) => {
       await lockIslandFamily(tx, adminId, islandId);
-      const [owned] = await tx.select({ island: familyIslands }).from(familyIslands)
-        .innerJoin(families, eq(familyIslands.familyId, families.id))
-        .where(and(eq(familyIslands.id, islandId), registeredAdmin(adminId))).limit(1);
-      if (!owned) throw new AppError(404, "ISLAND_NOT_FOUND", "No se ha encontrado el núcleo.");
       const [island] = await tx.update(familyIslands).set({ ...input, updatedAt: new Date() })
         .where(eq(familyIslands.id, islandId)).returning();
+      if (!island) throw new AppError(404, "ISLAND_NOT_FOUND", "No se ha encontrado el núcleo.");
       return island;
     });
 
