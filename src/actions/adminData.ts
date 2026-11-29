@@ -1,7 +1,7 @@
 import { registeredAdmin } from "@/db/admin-access";
 import { observe, logCommitted } from "@/lib/logger";
 import { lockOwnedFamily, type Transaction } from "@/db/locks";
-import { deletionImpactProjection, getDeletionImpact } from "@/db/queries/deletionImpact";
+import { deletionImpactProjection } from "@/db/queries/deletionImpact";
 import { updateIslandsInBatch, updatePeopleInBatch } from "@/db/bulk-family";
 import { familyRevision } from "@/lib/family-revision";
 import { readLockedFamilySnapshot } from "@/db/family-snapshot";
@@ -497,15 +497,15 @@ export async function deleteOwnedParticipant(adminId: string, participantId: str
 
 export async function getIslandDeletionImpact(adminId: string, islandId: string) {
   return observe("island.deletion_impact", { islandId }, async () => {
-    const [owned] = await db.select({ island: familyIslands }).from(familyIslands)
+    const [owned] = await db.select({
+      island: familyIslands,
+      participantCount: sql<number>`(select count(*)::int from participants where family_island_id = ${islandId}::uuid)`,
+      impact: deletionImpactProjection(eq(participants.familyIslandId, islandId))
+    }).from(familyIslands)
       .innerJoin(families, eq(familyIslands.familyId, families.id))
       .where(and(eq(familyIslands.id, islandId), registeredAdmin(adminId))).limit(1);
     if (!owned) throw new AppError(404, "ISLAND_NOT_FOUND", "No se ha encontrado el núcleo.");
-    const people = await db.select({ id: participants.id }).from(participants).where(eq(participants.familyIslandId, islandId));
-    const participantIds = people.map(({ id }) => id);
-    if (!participantIds.length) return { island: owned.island, participants: 0, draws: 0, notifications: 0, opened: 0 };
-    const stats = await getDeletionImpact(participantIds);
-    return { island: owned.island, participants: participantIds.length, ...stats };
+    return { island: owned.island, participants: owned.participantCount, ...owned.impact };
 
   }, r => ({ affectedParticipants: r.participants, affectedDraws: r.draws, affectedNotifications: r.notifications, openedCount: r.opened }));
 }
