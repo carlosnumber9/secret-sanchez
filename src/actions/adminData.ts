@@ -35,6 +35,16 @@ async function lockIslandFamily(tx: Transaction, adminId: string, islandId: stri
 
 export async function getAdminAppState(adminId: string, include: { census?: boolean; editions?: boolean } = {}) {
   return observe("admin.state", { view: include.census === false ? "history" : "census" }, async () => {
+    if (include.census === false) {
+      const row = await db.query.families.findFirst({
+        where: registeredAdmin(adminId),
+        orderBy: families.createdAt,
+        with: { editions: { orderBy: [desc(drawEditions.year), desc(drawEditions.createdAt)] } }
+      });
+      if (!row) return { family: null, group: null, islands: [], participants: [], editions: [], revision: null };
+      const { editions, ...family } = row;
+      return { family, group: family, islands: [], participants: [], editions: include.editions === false ? [] : editions, revision: null };
+    }
     const family = await getActiveFamilyGroupForAdmin(adminId);
     if (!family) return { family: null, group: null, islands: [], participants: [], editions: [], revision: null };
 
