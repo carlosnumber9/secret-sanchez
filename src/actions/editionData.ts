@@ -2,7 +2,7 @@ import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
 import { availableDeliveryChannel, participantPhoneIsValid } from "@/lib/contact";
 import { lockOwnedEdition, lockOwnedFamily, withEditableEdition } from "@/db/locks";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
 import {
   drawEditions,
@@ -35,6 +35,23 @@ export async function listOwnedEditions(adminId: string) {
       .orderBy(desc(drawEditions.year), desc(drawEditions.createdAt));
 
   }, r => ({ editionCount: r.length }));
+}
+
+export async function getEditionDrawPage(adminId: string, editionId: string) {
+  const [state] = await db.select({
+    edition: { id: drawEditions.id, name: drawEditions.name, kind: drawEditions.kind },
+    currentDraw: { id: draws.id, attemptNumber: draws.attemptNumber },
+    participantCount: sql<number>`case when ${draws.id} is not null then 0 else (
+      select count(*)::int from edition_participants ep
+      join participants p on p.id = ep.participant_id
+      join edition_island_configs ic on ic.edition_id = ep.edition_id and ic.family_island_id = p.family_island_id
+      where ep.edition_id = ${drawEditions.id} and ep.enabled and ic.enabled
+    ) end`
+  }).from(drawEditions)
+    .leftJoin(draws, and(eq(draws.editionId, drawEditions.id), ne(draws.status, "revoked")))
+    .where(and(eq(drawEditions.id, editionId), registeredAdmin(adminId))).limit(1);
+  if (!state) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
+  return state;
 }
 
 export async function createOwnedEdition(adminId: string, input: { familyId: string; name: string; year: number; kind: EditionKind }) {
