@@ -32,7 +32,7 @@ export async function withEditableEdition<T>(adminId: string, editionId: string,
       if (!owned) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
       const [state] = await tx.select({
         edition: drawEditions,
-        hasCurrentDraw: sql<boolean>`exists (select 1 from draws where draws.edition_id = ${drawEditions.id} and draws.status <> 'revoked')`
+        hasCurrentDraw: sql<boolean>`exists (select 1 from draws where draws.edition_id = draw_editions.id and draws.status <> 'revoked')`
       }).from(drawEditions).where(eq(drawEditions.id, editionId)).for("update").limit(1);
       if (!state) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
       owned.edition = state.edition;
