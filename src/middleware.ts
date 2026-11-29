@@ -3,6 +3,7 @@ import { checkRateLimit, type RateBucket } from "@/services/security/rateLimit";
 import { defineMiddleware } from "astro:middleware";
 import { logger, setLogActor, traceRequest } from "@/lib/logger";
 import { AuthCheckError, requireAdmin } from "@/lib/supabase/auth";
+import { legacyPageRedirect } from "@/lib/legacy-redirect";
 
 const protectedPagePaths = new Set(["/", "/inicio", "/familia", "/sorteo", "/envios", "/ayuda"]);
 const protectedPagePrefixes = ["/ediciones"];
@@ -25,6 +26,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const sensitive = isProtectedPath(pathname) || pathname === "/login" || pathname === "/r" || pathname.startsWith("/api/");
   const response = await traceRequest({ route: context.routePattern || "/[unmatched]", method: context.request.method }, async () => {
+    const destination = legacyPageRedirect(pathname, context.request.method);
+    if (destination) {
+      setLogActor({ actorType: "anonymous", identityReason: "public_request" });
+      return context.redirect(destination);
+    }
     if (["POST", "PUT", "PATCH", "DELETE"].includes(context.request.method)) {
       if (!pathname.startsWith("/api/webhooks/") && !isSameOrigin(context.request)) {
         logger.warn("security.origin_rejected", { reason: "origin_mismatch", status: 403 });
