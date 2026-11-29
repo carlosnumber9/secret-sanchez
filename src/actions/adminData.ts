@@ -5,6 +5,7 @@ import { getDeletionImpact } from "@/db/queries/deletionImpact";
 import { updateIslandsInBatch, updatePeopleInBatch } from "@/db/bulk-family";
 import { familyRevision } from "@/lib/family-revision";
 import { readLockedFamilySnapshot } from "@/db/family-snapshot";
+import { availableDeliveryChannel, participantPhoneIsValid } from "@/lib/contact";
 import { and, desc, eq, inArray, ne, notExists, sql } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
 import {
@@ -400,13 +401,25 @@ export async function updateOwnedParticipant(adminId: string, participantId: str
   familyIslandId: string;
   preferredChannel: "email" | "whatsapp" | "both" | null;
   isBaby: boolean;
-}>) {
+}>, expected?: { familyId: string; revision: string }) {
   return observe("participant.update", { participantId, changedFields: Object.keys(input) }, async () => {
     return tracedTransaction(async (tx) => {
-      await lockParticipantFamily(tx, adminId, participantId);
-      const [owned] = await tx.select({ participant: participants }).from(participants)
-        .innerJoin(families, eq(participants.familyId, families.id))
-        .where(and(eq(participants.id, participantId), registeredAdmin(adminId))).limit(1);
+      let snapshot: Awaited<ReturnType<typeof readLockedFamilySnapshot>> | undefined;
+      let owned: { participant: typeof participants.$inferSelect } | undefined;
+      if (expected) {
+        await lockOwnedFamily(tx, adminId, expected.familyId);
+        snapshot = await readLockedFamilySnapshot(tx, expected.familyId);
+        if (familyRevision(snapshot.islands, snapshot.participants) !== expected.revision) {
+          throw new AppError(409, "FAMILY_DRAFT_STALE", "La familia cambió en otra operación. Conserva tus cambios y recarga antes de guardar.");
+        }
+        const person = snapshot.participants.find(person => person.id === participantId);
+        if (person) owned = { participant: person };
+      } else {
+        await lockParticipantFamily(tx, adminId, participantId);
+        [owned] = await tx.select({ participant: participants }).from(participants)
+          .innerJoin(families, eq(participants.familyId, families.id))
+          .where(and(eq(participants.id, participantId), registeredAdmin(adminId))).limit(1);
+      }
       if (!owned) throw new AppError(404, "PARTICIPANT_NOT_FOUND", "No se ha encontrado la persona.");
       if (input.familyIslandId) {
         const [target] = await tx.select({ id: familyIslands.id }).from(familyIslands)
@@ -414,30 +427,31 @@ export async function updateOwnedParticipant(adminId: string, participantId: str
         if (!target) throw new AppError(422, "ISLAND_MISMATCH", "El núcleo no pertenece a esta familia.");
       }
       const effectiveBaby = input.isBaby ?? owned.participant.isBaby;
+      if (expected && !effectiveBaby) {
+        const next = { ...owned.participant, ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) };
+        const channel = next.preferredChannel === "manual" ? null : next.preferredChannel;
+        if (channel !== availableDeliveryChannel(channel, Boolean(next.email), participantPhoneIsValid(next.phone ?? ""))) {
+          throw new AppError(422, "MISSING_DELIVERY_CONTACT", "Ese canal no está disponible hasta que añadas el contacto.");
+        }
+      }
       const values = effectiveBaby
         ? { ...input, email: null, phone: null, preferredChannel: null, updatedAt: new Date() }
         : { ...input, updatedAt: new Date() };
       const [participant] = await tx.update(participants).set(values)
         .where(eq(participants.id, participantId)).returning();
 
-      if (input.isBaby !== undefined) {
-        const editionRows = await tx.select({ id: drawEditions.id }).from(drawEditions)
-          .where(eq(drawEditions.familyId, participant.familyId));
-        const currentDrawRows = await tx.select({ editionId: draws.editionId }).from(draws)
-          .where(ne(draws.status, "revoked"));
-        const lockedEditionIds = new Set(currentDrawRows.map(({ editionId }) => editionId));
-        for (const edition of editionRows) {
-          if (lockedEditionIds.has(edition.id)) continue;
-          await tx.update(editionParticipants).set({
-            isBaby: participant.isBaby,
-            canGive: participant.isBaby ? false : true,
-            canReceive: true,
-            preferredChannel: participant.isBaby ? null : participant.preferredChannel,
-            updatedAt: new Date()
-          }).where(and(eq(editionParticipants.editionId, edition.id), eq(editionParticipants.participantId, participant.id)));
-        }
+      if (input.isBaby !== undefined && input.isBaby !== owned.participant.isBaby) {
+        await tx.update(editionParticipants).set({
+          isBaby: participant.isBaby, canGive: !participant.isBaby, canReceive: true,
+          preferredChannel: participant.isBaby || participant.preferredChannel === "manual" ? null : participant.preferredChannel,
+          updatedAt: new Date()
+        }).where(and(
+          eq(editionParticipants.participantId, participant.id),
+          inArray(editionParticipants.editionId, tx.select({ id: drawEditions.id }).from(drawEditions).where(eq(drawEditions.familyId, participant.familyId))),
+          notExists(tx.select({ id: draws.id }).from(draws).where(and(eq(draws.editionId, editionParticipants.editionId), ne(draws.status, "revoked"))))
+        ));
       }
-      return participant;
+      return { ...participant, revision: snapshot ? familyRevision(snapshot.islands, snapshot.participants.map(person => person.id === participant.id ? participant : person)) : undefined };
     });
 
   }, r => ({ familyId: r.familyId, islandId: r.familyIslandId }));

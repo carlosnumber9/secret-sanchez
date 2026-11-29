@@ -213,6 +213,16 @@ test("individual renames preserve other fields and serialize with family drafts"
   assert.equal(finalState.islands.find(({ id }) => id === data.islands[0].id)!.name, "Renamed unit");
 }));
 
+test("incremental contacts preserve the census revision and reject stale or foreign family writes", async () => fixture(async (data) => {
+  const before = await getAdminAppState(data.admin.id, { editions: false });
+  const saved = await updateOwnedParticipant(data.admin.id, data.people[0].id, { email: "changed@example.invalid" }, { familyId: data.family.id, revision: before.revision! });
+  const after = await getAdminAppState(data.admin.id, { editions: false });
+  assert.equal(saved.revision, after.revision);
+  assert.equal(after.participants.find(person => person.id === data.people[0].id)?.email, "changed@example.invalid");
+  await assert.rejects(updateOwnedParticipant(data.admin.id, data.people[0].id, { email: "stale@example.invalid" }, { familyId: data.family.id, revision: before.revision! }), { code: "FAMILY_DRAFT_STALE" });
+  await assert.rejects(updateOwnedParticipant(crypto.randomUUID(), data.people[0].id, { email: "foreign@example.invalid" }, { familyId: data.family.id, revision: after.revision! }), { code: "FAMILY_NOT_FOUND" });
+}));
+
 test("public reveal preserves secrecy before opening and rejects revoked links", async () => fixture(async (data) => {
   const { draw } = await generation(data);
   const [assignment] = await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id));

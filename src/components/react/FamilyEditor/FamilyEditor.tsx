@@ -456,7 +456,7 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
 
   async function persistChange(update: (current: Island[]) => Island[], deletions: {
     participants?: string[]; islands?: string[];
-  } = {}, rename?: { kind: "island" | "participant"; clientId: string }) {
+  } = {}, rename?: { kind: "island" | "participant" | "contact"; clientId: string }) {
     browserDebug("family.save_queued");
     setPendingCount((count) => count + 1);
     try {
@@ -476,9 +476,17 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
         const target = rename?.kind === "island"
           ? next.find(island => island.clientId === rename.clientId)
           : rename ? next.flatMap(island => island.participants).find(person => person.clientId === rename.clientId) : undefined;
-        const updated = target?.id && rename
-          ? { ...await api<{ revision: string }>(`/api/admin/families/${familyId}/name`, "PATCH", { revision: revisionRef.current, kind: rename.kind, id: target.id, name: target.name }), islands: next }
-          : await api<{ revision: string; islands: Island[] }>(`/api/admin/families/${familyId}/layout`, "PATCH", payload());
+        let updated: { revision: string; islands: Island[] };
+        if (target?.id && rename?.kind === "contact" && "email" in target) {
+          const result = await api<{ revision: string }>(`/api/admin/participants/${target.id}`, "PATCH", {
+            familyId, revision: revisionRef.current, email: target.email, phone: target.phone, preferredChannel: target.preferredChannel
+          });
+          updated = { revision: result.revision, islands: next };
+        } else if (target?.id && rename) {
+          updated = { ...await api<{ revision: string }>(`/api/admin/families/${familyId}/name`, "PATCH", { revision: revisionRef.current, kind: rename.kind, id: target.id, name: target.name }), islands: next };
+        } else {
+          updated = await api<{ revision: string; islands: Island[] }>(`/api/admin/families/${familyId}/layout`, "PATCH", payload());
+        }
         browserDebug("family.saved", { islands: updated.islands.length, participants: updated.islands.reduce((total, island) => total + island.participants.length, 0) });
         savedIslandsRef.current = updated.islands;
         revisionRef.current = updated.revision;
@@ -549,7 +557,7 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
     browserDebug("action.started", { component: "FamilyEditor", action: "saveName" });
     await locked(() => persistChange((current) => kind === "island"
       ? current.map((island) => island.clientId === target.clientId ? { ...island, name } : island)
-      : updatePerson(current, target.clientId, (person) => ({ ...person, name })), {}, { kind, clientId: target.clientId })));
+      : updatePerson(current, target.clientId, (person) => ({ ...person, name })), {}, { kind, clientId: target.clientId }));
   }
 
   async function saveContact(person: Participant, field: "email" | "phone", value: string, toggle: boolean) {
@@ -567,7 +575,7 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
         preferredChannel = nextEmail ? (nextWhatsapp ? "both" : "email") : (nextWhatsapp ? "whatsapp" : null);
       }
       return { ...saved, email, phone, preferredChannel };
-    }));
+    }), {}, { kind: "contact", clientId: person.clientId });
   }
 
   async function toggleBaby(person: Participant) {

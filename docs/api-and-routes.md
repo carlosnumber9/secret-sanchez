@@ -52,6 +52,8 @@ El envío administrativo admite alcance `all` o `selected` y modos `pending`, `f
 
 El borrador familiar incluye una `revision` opaca obtenida con el censo. Se compara bajo bloqueo antes de escribir y se devuelve una revisión nueva tras guardar. Si nombres, contactos, roles de bebé, unidades o posiciones cambiaron desde la lectura, responde `409 FAMILY_DRAFT_STALE`; el cliente conserva los contactos en edición, muestra el conflicto y restaura la disposición confirmada si falló un movimiento.
 
+El PATCH de participante acepta opcionalmente `familyId` y `revision` juntos. Con ellos valida el censo bajo bloqueo y devuelve la revisión nueva junto al participante. La UI usa este contrato para contactos y preferencias, sin transmitir el resto de la familia; nombres, contactos y layout comparten una cola y no pierden cambios confirmados.
+
 `POST /api/auth/logout` cierra únicamente la sesión del dispositivo mediante Supabase SSR, rechaza un `Origin` ajeno y redirige con `303` a `/login`. La respuesta no se almacena en caché. No requiere una sesión administrativa vigente, para permitir salir también de sesiones caducadas o cuentas sin autorización.
 
 `POST /api/webhooks/resend` valida los headers Svix y firma del cuerpo original; procesa entrega, retraso, fallo, rebote y supresión. No exige sesión. Ambos webhooks responden `503` para IDs todavía desconocidos, permitiendo reintentos del proveedor.
