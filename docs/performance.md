@@ -26,3 +26,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `PATCH /api/admin/islands/[id]`: evita repetir la lectura/autorización después de bloquear la familia; UPDATE RETURNING conserva el rechazo de unidades desaparecidas.
 - `DELETE /api/admin/participants/[id]`: recalcula los estados de todas las ediciones afectadas en un UPDATE correlacionado, en lugar de dos viajes por edición. El helper también sirve a bajas desde layout/unidades.
 - `DELETE /api/admin/islands/[id]`: mover integrantes conserva el orden con una actualización masiva y calcula la posición de destino dentro del mismo SQL, sin un UPDATE por persona.
+- `GET /api/admin/participants/[id]/deletion-impact`: entidad autorizada y conteos en una consulta; las asignaciones afectadas se materializan una vez para reutilizarlas en los agregados.

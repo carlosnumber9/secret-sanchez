@@ -1,7 +1,7 @@
 import { registeredAdmin } from "@/db/admin-access";
 import { observe, logCommitted } from "@/lib/logger";
 import { lockOwnedFamily, type Transaction } from "@/db/locks";
-import { getDeletionImpact } from "@/db/queries/deletionImpact";
+import { deletionImpactProjection, getDeletionImpact } from "@/db/queries/deletionImpact";
 import { updateIslandsInBatch, updatePeopleInBatch } from "@/db/bulk-family";
 import { familyRevision } from "@/lib/family-revision";
 import { readLockedFamilySnapshot } from "@/db/family-snapshot";
@@ -445,13 +445,12 @@ export async function updateOwnedParticipant(adminId: string, participantId: str
 
 export async function getParticipantDeletionImpact(adminId: string, participantId: string) {
   return observe("participant.deletion_impact", { participantId }, async () => {
-    const [owned] = await db.select({ participant: participants }).from(participants)
+    const [owned] = await db.select({ participant: participants, impact: deletionImpactProjection(eq(participants.id, participantId)) }).from(participants)
       .innerJoin(families, eq(participants.familyId, families.id))
       .where(and(eq(participants.id, participantId), registeredAdmin(adminId))).limit(1);
     if (!owned) throw new AppError(404, "PARTICIPANT_NOT_FOUND", "No se ha encontrado la persona.");
 
-    const stats = await getDeletionImpact([participantId]);
-    return { participant: owned.participant, ...stats };
+    return { participant: owned.participant, ...owned.impact };
 
   }, r => ({ affectedEditions: r.editions, affectedDraws: r.draws, affectedAssignments: r.assignments, affectedNotifications: r.notifications, openedCount: r.opened }));
 }
