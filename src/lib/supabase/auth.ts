@@ -7,6 +7,7 @@ import {
 } from "@/services/auth/resolveAdminIdentity";
 import { createSupabaseServerClient } from "./server";
 import { logger, observe, setLogActor } from "@/lib/logger";
+import { verifySession } from "@/services/auth/verifySession";
 
 type AuthContext = {
   cookies: Parameters<typeof createSupabaseServerClient>[0]["cookies"];
@@ -66,7 +67,7 @@ export async function getCurrentAdmin(context: AuthContext) {
   const {
     data: { user },
     error
-  } = await observe("auth.session", { stage: "session_lookup" }, () => supabase.auth.getUser(), (result) => ({ result: result.error ? "rejected" : "succeeded", httpStatus: result.error?.status }));
+  } = await observe("auth.session", { stage: "session_lookup" }, () => verifySession(supabase.auth, context.request.method), (result) => ({ result: result.error ? "rejected" : "succeeded", httpStatus: result.error?.status }));
 
   if (error || !user) {
     if (error && (error.status === undefined || error.status >= 500) && error.name !== "AuthSessionMissingError") logger.error("auth.session.failed", error, { stage: "session_lookup", httpStatus: error.status });
@@ -80,11 +81,11 @@ export async function getCurrentAdmin(context: AuthContext) {
 }
 
 export async function requireAdmin(context: AuthContext) {
-  let user: Awaited<ReturnType<ReturnType<typeof createSupabaseServerClient>["auth"]["getUser"]>>["data"]["user"];
-  let error: Awaited<ReturnType<ReturnType<typeof createSupabaseServerClient>["auth"]["getUser"]>>["error"];
+  let user: Awaited<ReturnType<typeof verifySession>>["data"]["user"];
+  let error: Awaited<ReturnType<typeof verifySession>>["error"];
   try {
     const supabase = createSupabaseServerClient(context);
-    const result = await observe("auth.session", { stage: "session_lookup" }, () => supabase.auth.getUser(), (result) => ({ result: result.error ? "rejected" : "succeeded", httpStatus: result.error?.status }));
+    const result = await observe("auth.session", { stage: "session_lookup" }, () => verifySession(supabase.auth, context.request.method), (result) => ({ result: result.error ? "rejected" : "succeeded", httpStatus: result.error?.status }));
     user = result.data.user;
     error = result.error;
   } catch (cause) {

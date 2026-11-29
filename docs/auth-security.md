@@ -35,6 +35,8 @@ Todo nuevo endpoint administrativo debe vivir bajo `/api/admin` o aplicar una pr
 
 ## Autorización
 
+Las páginas y APIs `GET`/`HEAD` verifican firma y caducidad mediante `getClaims()` de Supabase, que reutiliza las claves públicas JWKS; con claves simétricas o renovación puede requerir red. No se decodifican cookies sin verificar. La pertenencia a `admin_users` se consulta en cada petición. Una sesión revocada puede seguir leyendo hasta caducar su JWT; eliminar el permiso administrativo sigue bloqueando la siguiente petición. Las mutaciones conservan `getUser()` remoto.
+
 Todos los administradores autorizados comparten una única familia y todas sus ediciones. La cuenta identifica al actor de cada operación; no delimita un espacio de datos privado.
 
 Cada operación administrativa obtiene el administrador desde la sesión, nunca desde el payload, y comprueba en servidor que sigue registrado en `admin_users`. Lecturas, censo, configuración de ediciones, generación, revocación, envíos y recuperación de enlaces usan el mismo criterio. Las cuentas sin autorización siguen recibiendo `401` o `403` desde el middleware; los casos de uso tampoco aceptan UUID ajenos a `admin_users`.
