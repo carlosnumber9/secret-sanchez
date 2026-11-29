@@ -2,7 +2,7 @@ import { observe, addLogFields, logStage } from "@/lib/logger";
 import { participantPhoneIsValid } from "@/lib/contact";
 import { recordAuditEvent } from "@/services/audit/recordEvent";
 import { lockOwnedEdition } from "@/db/locks";
-import { and, eq, max, ne } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { tracedTransaction } from "@/db/client";
 import {
   assignments,
@@ -13,7 +13,6 @@ import {
   draws,
   editionIslandConfigs,
   editionParticipants,
-  exclusionRules,
   familyIslands,
   participants
 } from "@/db/schema";
@@ -64,10 +63,12 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
       if (invalidAdultDelivery) throw new AppError(422, "MISSING_DELIVERY_CONTACT", `Revisa los canales y contactos de ${invalidAdultDelivery.participant.name}.`);
 
       const enabledIslandRows = [...new Map(enabled.map(({ island, islandConfig }) => [island.id, { island, islandConfig }])).values()];
+      const adultById = new Map(adults.map(row => [row.participant.id, row]));
       const preparedIslands = enabledIslandRows.map(({ island, islandConfig }) => ({
         island,
         islandConfig,
-        representative: adults.find(({ participant }) => participant.id === islandConfig.representativeParticipantId && participant.familyIslandId === island.id)
+        representative: adultById.get(islandConfig.representativeParticipantId ?? "")?.participant.familyIslandId === island.id
+          ? adultById.get(islandConfig.representativeParticipantId ?? "") : undefined
       }));
       if (babies.length && preparedIslands.some(({ representative }) => !representative)) {
         throw new AppError(422, "MISSING_ISLAND_REPRESENTATIVE", "Todas las unidades activas necesitan un representante adulto activo para repartir a bebés.");
@@ -92,11 +93,12 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
       }
 
       logStage("configuration", { participantCount: adults.length, islandCount: preparedIslands.length });
-      const [rules, exclusions, attempt] = await Promise.all([
-        tx.select().from(drawRules).where(eq(drawRules.editionId, input.editionId)),
-        tx.select().from(exclusionRules).where(eq(exclusionRules.editionId, input.editionId)),
-        tx.select({ value: max(draws.attemptNumber) }).from(draws).where(eq(draws.editionId, input.editionId))
-      ]);
+      const settings = await tx.query.drawEditions.findFirst({
+        columns: { id: true }, where: eq(drawEditions.id, input.editionId),
+        with: { rules: true, exclusions: true, draws: { columns: { attemptNumber: true }, orderBy: desc(draws.attemptNumber), limit: 1 } }
+      });
+      if (!settings) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
+      const { rules, exclusions } = settings;
       const domainPeople = adults.map(({ participant, config }) => ({
         id: participant.id,
         name: participant.name,
@@ -122,7 +124,7 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
         const value = (rule.config as { lastUsed?: unknown })?.lastUsed;
         return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? Math.max(highest, value) : highest;
       }, 0);
-      const attemptNumber = nextAttemptNumber([attempt[0]?.value ?? 0], persistedCounter);
+      const attemptNumber = nextAttemptNumber([settings.draws[0]?.attemptNumber ?? 0], persistedCounter);
       const [draw] = await tx.insert(draws).values({
         editionId: input.editionId,
         attemptNumber,
