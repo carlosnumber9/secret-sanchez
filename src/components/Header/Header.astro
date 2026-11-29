@@ -27,6 +27,18 @@ const current = Astro.url.pathname;
           </a>
         ))
       }
+      <a
+        class:list={["header__link", "header__help", current === "/ayuda" && "header__link--active"]}
+        href="/ayuda"
+        aria-label="Ayuda"
+        aria-current={current === "/ayuda" ? "page" : undefined}
+        title="Ayuda"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+          <path d="M12 17h.01" />
+        </svg>
+      </a>
     </nav>
   </div>
 </header>

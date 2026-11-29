@@ -4,7 +4,7 @@ import { defineMiddleware } from "astro:middleware";
 import { logger, setLogActor, traceRequest } from "@/lib/logger";
 import { AuthCheckError, requireAdmin } from "@/lib/supabase/auth";
 
-const protectedPagePaths = new Set(["/", "/inicio", "/familia", "/sorteo", "/envios"]);
+const protectedPagePaths = new Set(["/", "/inicio", "/familia", "/sorteo", "/envios", "/ayuda"]);
 const protectedPagePrefixes = ["/ediciones"];
 const protectedApiPrefixes = ["/api/admin"];
 

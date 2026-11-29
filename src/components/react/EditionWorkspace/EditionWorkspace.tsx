@@ -3,7 +3,6 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import EditionConfigurator from "../EditionConfigurator/EditionConfigurator";
-import EditionRules from "../EditionRules/EditionRules";
 import RevokeDraw from "../RevokeDraw/RevokeDraw";
 import { refreshData } from "@/lib/refresh-data";
 import type { EditionView } from "@/lib/admin-view-models";
@@ -27,9 +26,6 @@ export default function EditionWorkspace({ initialState }: { initialState: Editi
       {currentDraw && <a className={buttonVariants({ variant: "secondary" })} href={`/ediciones/${edition.id}/envios`}>Ver envíos</a>}</div>
     <Card><CardContent><div className="stack"><h2>Participantes y roles</h2><p>Los núcleos desactivados prevalecen sobre la configuración individual.</p>
       <EditionConfigurator key={`people-${version}`} editionId={edition.id} initialIslands={state.islands} initialPeople={state.people} locked={locked} />
-    </div></CardContent></Card>
-    <Card><CardContent><div className="stack"><h2>Reglas y exclusiones</h2>
-      <EditionRules key={`rules-${version}`} editionId={edition.id} people={state.people.filter(person => !person.isBaby).map(({ id, name }) => ({ id, name }))} initialNoSameIsland={state.noSameIsland} initialExclusions={state.exclusions} locked={locked} />
     </div></CardContent></Card>
     {currentDraw && <Card className="bg-[var(--glass-secondary)]"><CardContent><div className="stack"><h2>Revertir intento {currentDraw.attemptNumber}</h2>
       <RevokeDraw editionId={edition.id} drawId={currentDraw.id} exposure={state.exposure} onRevoked={refresh} />

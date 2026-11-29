@@ -30,6 +30,8 @@ La administración dispone de dos destinos principales:
 
 Sorteo y Envíos viven dentro de la edición elegida explícitamente.
 
+Un botón circular «?» en la barra superior abre `/ayuda`, una guía breve protegida para administradores que explica Familia, Ediciones, Reparto, Envíos y las reglas automáticas.
+
 La revelación utiliza un layout público separado y no muestra navegación administrativa.
 
 Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «Para cualquier consulta, puedes contactar con Carlos Pinedo Sánchez.». En administración, el cierre de sesión se muestra justo encima como un icono sin borde ni fondo, con foco visible y tooltip «Cerrar sesión». No aparece en el navbar ni en las páginas públicas.
@@ -74,7 +76,7 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 
 ### Edición y sorteo
 
-- Mostrar reglas efectivamente cargadas, no texto fijo.
+- Ocultar el editor de reglas y exclusiones; la ayuda explica las reglas predeterminadas sin alterar configuraciones anteriores.
 - Validar viabilidad antes de habilitar el botón.
 - Configurar núcleos, participantes y roles antes del reparto.
 - Solicitar confirmación al generar, revocar o borrar.
@@ -181,11 +183,11 @@ En envíos, Email y WhatsApp muestran estados independientes. Juan puede selecci
 
 La revelación distingue tokens rechazados de fallos temporales. Conserva el token únicamente en memoria después de retirarlo del fragmento y ofrece reintento tanto al preparar como al abrir. Cada petición tiene un timeout de 12 segundos y se cancela al desmontar; no guarda el token en almacenamiento del navegador.
 
-La configuración incluye reglas y exclusiones dirigidas, con guardado explícito. Las ediciones archivadas y con intento vigente muestran los controles bloqueados. El envío informa progreso por lotes y separa resultados inciertos de errores confirmados.
+El editor de reglas y exclusiones no se muestra en la edición. Las reglas guardadas siguen aplicándose y el endpoint administrativo se conserva. Las ediciones archivadas y con intento vigente muestran los controles de participantes bloqueados. El envío informa progreso por lotes y separa resultados inciertos de errores confirmados.
 
 ## Actualización de datos sin recargar la página
 
-La creación inicial de familia obtiene el censo actualizado y muestra el editor en la misma pantalla. La anulación de un reparto consulta la edición, actualiza estado e historial y habilita configuración y reglas cuando corresponde. Ambas pantallas permiten reintentar solo la lectura si falló después de confirmar la mutación.
+La creación inicial de familia obtiene el censo actualizado y muestra el editor en la misma pantalla. La anulación de un reparto consulta la edición, actualiza estado e historial y habilita la configuración de participantes cuando corresponde. Ambas pantallas permiten reintentar solo la lectura si falló después de confirmar la mutación.
 
 El panel de envíos consulta los estados del servidor al terminar cada operación de envío, también cuando hubo errores o lotes parcialmente procesados. Conserva el resumen y las selecciones que sigan existiendo, libera los controles y permite «Actualizar estados» para consultar entregas y aperturas posteriores. Si falla la lectura, bloquea nuevos envíos hasta actualizar los datos; reintentar esa lectura no envía mensajes. Si ya no hay reparto vigente, lo indica y deshabilita envíos. La copia de enlaces permanece como acción independiente.
 

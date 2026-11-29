@@ -1,0 +1,38 @@
+---
+import Card from "@/components/Card/Card.astro";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+---
+
+<AdminLayout title="Ayuda">
+  <div class="section-header">
+    <p>Una guía rápida</p>
+    <h1>Cómo usar Secret Sánchez</h1>
+    <p>Prepara la familia, crea una edición y envía a cada persona su enlace secreto.</p>
+  </div>
+  <Card>
+    <div class="stack">
+      <h2>1. Familia</h2>
+      <p>Añade a las personas, agrúpalas por núcleo familiar e indica quiénes son bebés. Revisa sus emails, teléfonos y cómo prefieren recibir el enlace. Elegir un canal no envía ningún mensaje.</p>
+      <h2>2. Ediciones</h2>
+      <p>Crea una edición para cada celebración. Dentro, elige qué núcleos y personas participan, quién regala y quién recibe. Selecciona un adulto representante de cada núcleo para los regalos a bebés.</p>
+      <h2>3. Reparto</h2>
+      <p>Pulsa «Ir al reparto» y confirma para generar las asignaciones. La app comprueba que el reparto sea posible y mantiene en secreto quién regala a quién.</p>
+      <h2>4. Envíos</h2>
+      <p>Desde «Ver envíos», envía los enlaces y consulta su estado. Cada persona abre su enlace para descubrir a quién regala. También puedes copiarlo y compartirlo en privado.</p>
+    </div>
+  </Card>
+  <Card tone="warm">
+    <div class="stack">
+      <h2>Reglas del reparto</h2>
+      <p>La app aplica las reglas automáticamente; no tienes que configurarlas.</p>
+      <ul class="stack">
+        <li>Nadie se regala a sí mismo. Cada adulto que regala tiene un destinatario y cada adulto que recibe tiene un regalador.</li>
+        <li>En las nuevas ediciones se evitan los regalos entre adultos del mismo núcleo familiar.</li>
+        <li>Los bebés reciben un regalo, pero no regalan. Cada regalo a un bebé lo hace otro núcleo, a través de su representante. Un núcleo regala como máximo a un bebé.</li>
+        <li>Si no hay una combinación válida, la app te avisa y no genera el reparto.</li>
+      </ul>
+      <p>Las ediciones anteriores conservan sus reglas y exclusiones guardadas.</p>
+    </div>
+  </Card>
+  <p class="muted">Para cambiar participantes después de generar un reparto, primero debes anularlo desde la edición. Los enlaces anteriores dejarán de funcionar, pero lo que alguien ya haya visto no puede deshacerse.</p>
+</AdminLayout>

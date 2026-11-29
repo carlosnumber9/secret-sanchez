@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `/` | Administrador | Historial y alta de ediciones; es la página principal. |
 | `/familia` | Administrador | Censo permanente, movimientos y borrado destructivo. |
+| `/ayuda` | Administrador | Guía breve de las secciones y reglas del reparto. |
 | `/ediciones/[id]` | Administrador | Configuración, intentos y revocación. |
 | `/ediciones/[id]/sorteo` | Administrador | Generación del intento vigente. |
 | `/ediciones/[id]/envios` | Administrador | Entregas del intento vigente. |
