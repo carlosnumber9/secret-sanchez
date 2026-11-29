@@ -3,11 +3,12 @@ import postgres from "postgres";
 import { getEnv } from "@/lib/env";
 import * as schema from "./schema";
 import { logger, observeTransaction } from "@/lib/logger";
+import { databasePoolSize } from "@/lib/database-pool";
 
 const env = getEnv();
 const queryClient = postgres(env.databaseUrl, {
   prepare: false,
-  max: 1,
+  max: databasePoolSize(process.env.DATABASE_POOL_SIZE),
   idle_timeout: 20,
   connect_timeout: 10,
   onnotice: () => logger.debug("db.notice")

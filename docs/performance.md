@@ -7,3 +7,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 ## Optimizaciones implementadas
 
 - Autorización común: lecturas con claims verificados y JWKS reutilizable; mutaciones con validación remota. Se conserva la consulta de administrador por petición y se documenta la ventana de revocación del JWT.
+- Acceso común a Postgres: dos conexiones por instancia permiten ejecutar lecturas independientes sin serializarlas todas. `DATABASE_POOL_SIZE=1..5` permite ajustar el presupuesto según el pooler de Supabase y las instancias; las consultas de una transacción siguen compartiendo conexión. No se ha cambiado la configuración del proveedor.
