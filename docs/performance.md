@@ -32,3 +32,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `PUT /api/admin/editions/[id]/rules`: compara reglas/exclusiones bajo bloqueo y escribe solo las colecciones modificadas; no descarga miembros cuando no se solicitan exclusiones. Conserva contadores internos.
 - `PATCH /api/admin/editions/[id]/islands/[islandId]`: une configuración y validación de representante, evita UPDATE sin cambios y responde visualmente de forma optimista con reversión si falla.
 - `POST /api/admin/editions/[id]/draws/generate`: reglas, exclusiones y número de intento se leen en un viaje; representantes se resuelven mediante Map. La generación, snapshots y tokens siguen en una transacción protegida.
+- `POST /api/admin/editions/[id]/draws/[drawId]/revoke`: sincroniza cambios de bebé en un UPDATE con JOIN, sin descargar participantes ni escribir fila por fila.

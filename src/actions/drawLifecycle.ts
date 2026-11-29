@@ -2,7 +2,7 @@ import { observe, addLogFields, logStage } from "@/lib/logger";
 import { participantPhoneIsValid } from "@/lib/contact";
 import { recordAuditEvent } from "@/services/audit/recordEvent";
 import { lockOwnedEdition } from "@/db/locks";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { tracedTransaction } from "@/db/client";
 import {
   assignments,
@@ -209,19 +209,14 @@ export async function revokeEditionDraw(input: { adminId: string; editionId: str
       if (owned.draw.status === "revoked") return owned.draw;
       const [draw] = await tx.update(draws).set({ status: "revoked", revokedAt: new Date(), revokedByAdminId: input.adminId, revokeReason: input.reason || null })
         .where(eq(draws.id, input.drawId)).returning();
-      const editionPeople = await tx.select({ participant: participants, config: editionParticipants }).from(editionParticipants)
-        .innerJoin(participants, eq(editionParticipants.participantId, participants.id))
-        .where(eq(editionParticipants.editionId, input.editionId));
-      for (const { participant, config } of editionPeople) {
-        if (participant.isBaby === config.isBaby) continue;
-        await tx.update(editionParticipants).set({
-          isBaby: participant.isBaby,
-          canGive: !participant.isBaby,
-          canReceive: true,
-          preferredChannel: participant.isBaby || participant.preferredChannel === "manual" ? null : participant.preferredChannel,
-          updatedAt: new Date()
-        }).where(eq(editionParticipants.id, config.id));
-      }
+      await tx.update(editionParticipants).set({
+        isBaby: participants.isBaby, canGive: sql`not ${participants.isBaby}`, canReceive: true,
+        preferredChannel: sql`case when ${participants.isBaby} or ${participants.preferredChannel} = 'manual' then null else ${participants.preferredChannel} end`,
+        updatedAt: new Date()
+      }).from(participants).where(and(
+        eq(editionParticipants.participantId, participants.id), eq(editionParticipants.editionId, input.editionId),
+        sql`${editionParticipants.isBaby} is distinct from ${participants.isBaby}`
+      ));
       await tx.update(drawEditions).set({ status: "ready", updatedAt: new Date() }).where(eq(drawEditions.id, input.editionId));
       await recordAuditEvent({ event: "draw.revoked", actorAdminId: input.adminId, editionId: input.editionId, drawId: draw.id }, tx);
       return draw;
