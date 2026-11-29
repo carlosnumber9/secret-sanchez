@@ -4,9 +4,9 @@
 
 | Ruta | Acceso | Comportamiento |
 | --- | --- | --- |
-| `/` | Administrador | Historial y alta de ediciones; es la página principal. |
+| `/` | Administrador | Historial, alta y borrado permanente de ediciones; es la página principal. |
 | `/familia` | Administrador | Censo permanente, movimientos y borrado destructivo. |
-| `/ayuda` | Administrador | Guía breve de las secciones y reglas del reparto. |
+| `/ayuda` | Administrador | Guía breve de las secciones, borrado de ediciones y reglas del reparto. |
 | `/ediciones/[id]` | Administrador | Configuración, intentos y revocación. |
 | `/ediciones/[id]/sorteo` | Administrador | Generación del intento vigente. |
 | `/ediciones/[id]/envios` | Administrador | Entregas del intento vigente. |
@@ -19,7 +19,7 @@
 - Lectura del censo: `GET /api/admin/family`, con familia, revisión, unidades y participantes editables.
 - Familia: `POST /api/admin/groups`, `POST /api/admin/islands`, `PATCH|DELETE /api/admin/islands/[id]`, `POST /api/admin/participants`, `PATCH|DELETE /api/admin/participants/[id]`, `PATCH /api/admin/families/[id]/layout` y `PATCH /api/admin/families/[id]/name`.
 - Impacto destructivo: `GET /api/admin/participants/[id]/deletion-impact` y `GET /api/admin/islands/[id]/deletion-impact`.
-- Ediciones: `GET|POST /api/admin/editions`, `GET|PATCH /api/admin/editions/[id]`. La lectura devuelve el modelo de configuración, intento vigente, exposición e historial de anulaciones, sin contactos ni secretos de revelación.
+- Ediciones: `GET|POST /api/admin/editions`, `GET|PATCH|DELETE /api/admin/editions/[id]`. La lectura devuelve el modelo de configuración, intento vigente, exposición e historial de anulaciones, sin contactos ni secretos de revelación.
 - Reglas: `PUT /api/admin/editions/[id]/rules`, con `noSameIsland` y hasta 500 pares dirigidos `exclusions`.
 - Configuración: `PATCH /api/admin/editions/[id]/islands/[islandId]` y `PATCH /api/admin/editions/[id]/participants/[participantId]`.
 - Intentos: `POST /api/admin/editions/[id]/draws/generate` y `POST /api/admin/editions/[id]/draws/[drawId]/revoke`.
@@ -27,6 +27,15 @@
 - Entrega: `POST /api/admin/editions/[id]/notifications/send` y `POST /api/admin/notifications/manual`.
 
 Todas requieren sesión y pertenecer a `admin_users`; todos los administradores comparten familia y ediciones. Las respuestas mantienen `{ ok, data?, message?, code?, errorId? }`.
+
+`DELETE /api/admin/editions/[id]` exige un UUID válido y el cuerpo `{ confirmation: true }`, sin campos adicionales.
+Permite borrar cualquier tipo y estado, también definitivas enviadas o archivadas, y devuelve
+`{ ok: true, data: { deletedEditionId } }`. La eliminación y sus cascadas se ejecutan en una transacción con bloqueo
+de familia y edición, compartido con la generación y revocación. Conserva el censo y la auditoría existente.
+Una edición inexistente o inaccesible devuelve `404 EDITION_NOT_FOUND`; una confirmación ausente o inválida devuelve
+`400`. El middleware mantiene sesión, autorización, origen, límites y respuestas privadas sin caché.
+Los envíos comprueban la existencia del reparto antes de contactar al proveedor; los mensajes ya enviados o en curso
+no pueden retirarse. El borrado no permite que una finalización posterior recree la edición.
 
 `PATCH /api/admin/families/[id]/layout` recibe el borrador completo de unidades y personas, incluidas altas, campos editados, unidad, posición, condición de bebé e identificadores de borrados ya confirmados. Valida que el censo no haya cambiado y aplica la familia completa en una sola transacción. La interfaz usa este contrato para guardar cada acción automáticamente y serializa las peticiones con la revisión de la respuesta anterior. Los campos de contacto en edición permanecen fuera del censo enviado hasta su confirmación por pérdida de foco o por su botón de preferencia. El orden de las unidades no forma parte del contrato.
 

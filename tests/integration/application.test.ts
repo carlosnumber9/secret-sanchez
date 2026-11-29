@@ -1,10 +1,10 @@
 import { isolatedTestDatabase } from "../../scripts/test-database";
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../src/db/client";
 import * as s from "../../src/db/schema";
-import { createOwnedEdition, generateEditionDraw, updateOwnedEdition, revokeEditionDraw, getEditionAppState, listOwnedEditions, updateEditionParticipant } from "../../src/actions/editionData";
+import { createOwnedEdition, deleteOwnedEdition, generateEditionDraw, updateOwnedEdition, revokeEditionDraw, getEditionAppState, listOwnedEditions, updateEditionParticipant } from "../../src/actions/editionData";
 import { createOwnedGroup, getAdminAppState, saveOwnedFamilyDraft, deleteOwnedParticipant, updateOwnedParticipant, updateOwnedIsland } from "../../src/actions/adminData";
 import { renameOwnedFamilyMember } from "../../src/actions/familyNames";
 import { sendAdminNotifications } from "../../src/actions/notifications";
@@ -223,6 +223,114 @@ test("participant deletion removes impacted attempts atomically", async () => fi
   assert.equal(attempts.length, 0);
   const [edition] = await db.select().from(s.drawEditions).where(eq(s.drawEditions.id, data.edition.id));
   assert.equal(edition.status, "ready");
+}));
+
+test("edition deletion requires confirmation and a registered administrator", async () => fixture(async (data) => {
+  await assert.rejects(deleteOwnedEdition(data.admin.id, data.edition.id, false), { code: "CONFIRMATION_REQUIRED" });
+  await assert.rejects(deleteOwnedEdition(crypto.randomUUID(), data.edition.id, true), { code: "EDITION_NOT_FOUND" });
+  await assert.rejects(deleteOwnedEdition(data.admin.id, crypto.randomUUID(), true), { code: "EDITION_NOT_FOUND" });
+  assert.equal((await getEditionAppState(data.admin.id, data.edition.id)).edition.id, data.edition.id);
+}));
+
+test("edition deletion cascades all attempts and invalidates links while preserving census, other editions and audit", async () => fixture(async (data) => {
+  const first = await generation(data);
+  await revokeEditionDraw({ adminId: data.admin.id, editionId: data.edition.id, drawId: first.draw.id, confirmation: "ANULAR REPARTO" });
+  const second = await generation(data);
+  const drawIds = [first.draw.id, second.draw.id];
+  const assignments = await db.select().from(s.assignments).where(inArray(s.assignments.drawId, drawIds));
+  const tokens = assignments.map(a => decryptRevealToken(a.revealTokenCiphertext!));
+  const notifications = await db.insert(s.notificationLogs).values(assignments.map(a => ({
+    assignmentId: a.id, channel: "email" as const, recipient: "synthetic@example.invalid", status: "sent" as const
+  }))).returning();
+  await db.insert(s.drawIslands).values({
+    drawId: second.draw.id, sourceFamilyIslandId: data.islands[0].id, name: "Snapshot",
+    representativeSourceParticipantId: data.people[0].id, representativeName: "Representative", preferredChannel: "email"
+  });
+  await db.insert(s.exclusionRules).values({
+    editionId: data.edition.id, fromParticipantId: data.people[0].id, toParticipantId: data.people[1].id
+  });
+  await db.update(s.drawEditions).set({ kind: "final", status: "sent" }).where(eq(s.drawEditions.id, data.edition.id));
+  const other = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Keep", year: data.edition.year, kind: "test" });
+  const otherDraw = await generateEditionDraw({ editionId: other.id, generatedByAdminId: data.admin.id });
+  const beforeOther = await getEditionAppState(data.admin.id, other.id);
+  const beforeFamily = await db.select().from(s.families).where(eq(s.families.id, data.family.id));
+  const beforePeople = await db.select().from(s.participants).where(eq(s.participants.familyId, data.family.id));
+  const beforeIslands = await db.select().from(s.familyIslands).where(eq(s.familyIslands.familyId, data.family.id));
+  const beforeAudit = await db.select().from(s.auditEvents).where(eq(s.auditEvents.editionId, data.edition.id));
+  assert.ok(beforeAudit.length > 0);
+
+  assert.deepEqual(await deleteOwnedEdition(data.admin.id, data.edition.id, true), { deletedEditionId: data.edition.id });
+  for (const [table, column] of [
+    [s.drawEditions, s.drawEditions.id], [s.editionParticipants, s.editionParticipants.editionId],
+    [s.editionIslandConfigs, s.editionIslandConfigs.editionId], [s.drawRules, s.drawRules.editionId],
+    [s.exclusionRules, s.exclusionRules.editionId], [s.draws, s.draws.editionId]
+  ] as const) {
+    assert.deepEqual(await db.select().from(table).where(eq(column, data.edition.id)), []);
+  }
+  for (const table of [s.drawParticipants, s.drawIslands, s.assignments]) {
+    assert.deepEqual(await db.select().from(table).where(inArray(table.drawId, drawIds)), []);
+  }
+  assert.deepEqual(await db.select().from(s.notificationLogs).where(inArray(s.notificationLogs.id, notifications.map(n => n.id))), []);
+  for (const token of tokens) {
+    assert.equal((await resolve(requestContext(token)) as Response).status, 404);
+    assert.equal((await open(requestContext(token)) as Response).status, 404);
+  }
+  assert.deepEqual(await db.select().from(s.families).where(eq(s.families.id, data.family.id)), beforeFamily);
+  assert.deepEqual(await db.select().from(s.participants).where(eq(s.participants.familyId, data.family.id)), beforePeople);
+  assert.deepEqual(await db.select().from(s.familyIslands).where(eq(s.familyIslands.familyId, data.family.id)), beforeIslands);
+  assert.deepEqual(await getEditionAppState(data.admin.id, other.id), beforeOther);
+  assert.equal((await db.select().from(s.draws).where(eq(s.draws.id, otherDraw.draw.id))).length, 1);
+  assert.deepEqual(await db.select().from(s.auditEvents).where(eq(s.auditEvents.editionId, data.edition.id)), beforeAudit);
+  const replacement = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Replacement", year: data.edition.year, kind: "final" });
+  assert.equal(replacement.kind, "final");
+}));
+
+test("any registered administrator can delete any kind and lifecycle state", async () => fixture(async (data) => {
+  const [other] = await db.insert(s.adminUsers).values({ email: `${crypto.randomUUID()}@example.invalid`, name: "Other admin" }).returning();
+  try {
+    for (const kind of ["test", "final"] as const) {
+      for (const status of ["ready", "drawn", "sent", "archived"] as const) {
+        const edition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: `${kind} ${status}`, year: 2091, kind });
+        await db.update(s.drawEditions).set({ status }).where(eq(s.drawEditions.id, edition.id));
+        await deleteOwnedEdition(other.id, edition.id, true);
+        assert.deepEqual(await db.select().from(s.drawEditions).where(eq(s.drawEditions.id, edition.id)), []);
+      }
+    }
+  } finally {
+    await db.delete(s.adminUsers).where(eq(s.adminUsers.id, other.id));
+  }
+}));
+
+test("concurrent deletion and generation cannot leave an orphaned draw", async () => fixture(async (data) => {
+  const results = await Promise.allSettled([
+    deleteOwnedEdition(data.admin.id, data.edition.id, true),
+    generation(data)
+  ]);
+  assert.equal(results[0].status, "fulfilled");
+  if (results[1].status === "rejected") assert.equal(results[1].reason.code, "EDITION_NOT_FOUND");
+  assert.deepEqual(await db.select().from(s.draws).where(eq(s.draws.editionId, data.edition.id)), []);
+  await assert.rejects(deleteOwnedEdition(data.admin.id, data.edition.id, true), { code: "EDITION_NOT_FOUND" });
+}));
+
+test("deletion during an in-flight delivery cannot recreate the edition or its history", async () => fixture(async (data) => {
+  const { draw } = await generation(data);
+  const [assignment] = await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id));
+  let calls = 0;
+  const result = await sendAdminNotifications({
+    admin: data.admin, editionId: data.edition.id, mode: "pending", scope: "selected",
+    assignmentIds: [assignment.id], idempotencyKey: crypto.randomUUID()
+  }, {
+    email: async () => {
+      calls++;
+      await deleteOwnedEdition(data.admin.id, data.edition.id, true);
+      return { ok: true, providerMessageId: crypto.randomUUID() };
+    },
+    whatsapp: async () => { throw new Error("Unexpected WhatsApp send"); }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.allCovered, false);
+  assert.deepEqual(await db.select().from(s.drawEditions).where(eq(s.drawEditions.id, data.edition.id)), []);
+  assert.deepEqual(await db.select().from(s.notificationLogs).where(eq(s.notificationLogs.assignmentId, assignment.id)), []);
 }));
 
 test("public roles cannot read protected application tables", async () => {

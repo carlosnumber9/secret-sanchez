@@ -110,6 +110,7 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 - `/r#token`: revelacion publica sin login.
 - `/api/auth/login`: API para iniciar sesion por contraseña.
 - `/api/admin/editions/[id]/draws/generate`: generación protegida por edición.
+- `DELETE /api/admin/editions/[id]`: borrado permanente de cualquier edición, con confirmación explícita y cascadas existentes; conserva censo, otras ediciones y auditoría e invalida sus enlaces.
 - `/api/auth/logout`: cierre de sesión local.
 - `/api/admin/*`: mutaciones administrativas protegidas.
 - `/api/reveal/resolve` y `/api/reveal/open`: resolucion y apertura publica.

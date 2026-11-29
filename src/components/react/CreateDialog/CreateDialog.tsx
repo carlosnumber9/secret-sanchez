@@ -10,6 +10,7 @@ type Props = {
   description: string;
   children: ReactNode;
   onClose?: () => void;
+  busy?: boolean;
 };
 
 function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
@@ -17,7 +18,7 @@ function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
 }
 
 const CreateDialog = forwardRef<HTMLDialogElement, Props>(function CreateDialog(
-  { title, description, children, onClose },
+  { title, description, children, onClose, busy = false },
   ref
 ) {
   useBrowserDebug("CreateDialog");
@@ -30,7 +31,8 @@ const CreateDialog = forwardRef<HTMLDialogElement, Props>(function CreateDialog(
       className="create-dialog"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      onClick={closeOnBackdrop}
+      onClick={busy ? undefined : closeOnBackdrop}
+      onCancel={(event) => { if (busy) event.preventDefault(); }}
       onClose={() => { browserDebug("dialog.closed"); onClose?.(); }}
     >
       <div className="create-dialog__card">
@@ -45,6 +47,7 @@ const CreateDialog = forwardRef<HTMLDialogElement, Props>(function CreateDialog(
             size="icon"
             onClick={(event) => event.currentTarget.closest("dialog")?.close()}
             aria-label="Cerrar"
+            disabled={busy}
           >
             <X />
           </Button>

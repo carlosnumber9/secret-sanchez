@@ -1,0 +1,24 @@
+.edition-history__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.edition-history__delete {
+  width: 44px;
+  height: 44px;
+  color: var(--muted-foreground);
+}
+
+.edition-history__delete:hover,
+.edition-history__delete:focus-visible {
+  color: var(--destructive);
+}
+
+.edition-history__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-md);
+}

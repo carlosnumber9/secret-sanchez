@@ -1,12 +1,13 @@
 # Estado actual
 
-Última revisión documental: **27 de noviembre de 2026**.
+Última revisión documental: **29 de noviembre de 2026**.
 
 ## Implementado en código
 
 - Astro 7 SSR, React Islands y Node 22.23.4; dependencias acotadas y lockfile reproducible.
 - Login y logout de Supabase SSR; autorización por UUID y registro en `admin_users`. Una única familia y sus ediciones son comunes a todos los administradores; el creador histórico no restringe el acceso.
 - Historial de ediciones en `/`, censo permanente en `/familia` y configuración, reparto y envíos por edición.
+- Borrado permanente de cualquier edición desde la papelera de su tarjeta, con confirmación y actualización del listado sin recarga. Elimina configuración e histórico e invalida enlaces, conservando censo, otras ediciones y auditoría; explicado también en `/ayuda`.
 - Guardado inmediato del censo familiar por acción, con contactos al perder foco y nombres mediante tick. Peticiones serializadas, revisión de concurrencia y actualización transaccional exclusiva de diferencias; sin botón de guardado global.
 - Adultos con roles por edición; bebés receptores sin contacto y representantes de núcleos.
 - Reglas editables: evitar mismo núcleo y exclusiones dirigidas. Configuración bloqueada con intento vigente o edición archivada.

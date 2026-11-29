@@ -49,6 +49,9 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 
 - Mostrar el historial de ediciones en la página principal.
 - Permitir crear una edición desde un diálogo HTML nativo sobre el historial y abrir las ya existentes.
+- Mostrar una papelera en la esquina superior derecha de cada tarjeta, con tooltip y nombre accesible que identifica la edición; está disponible para pruebas y definitivas en cualquier estado.
+- Confirmar el borrado permanente en un diálogo que identifica la edición y explica el alcance compartido, la eliminación del histórico y la invalidación de enlaces, sin exigir escribir una frase. «Cancelar» recibe el foco inicial.
+- Bloquear la confirmación, el cierre del diálogo y el resto de papeleras mientras se elimina. Los errores conservan el diálogo para reintentar. Tras el éxito, retirar la tarjeta sin recargar, anunciar el resultado y mostrar el estado vacío si era la última edición; una edición ya eliminada por otro administrador también se retira.
 - Dirigir a Familia cuando todavía no existe el censo permanente.
 
 ### Familia
@@ -173,6 +176,7 @@ La navegación nunca elige implícitamente “el último sorteo”. `/inicio`, `
 - Revocar exige escribir `ANULAR REPARTO` y explica que lo ya visto no puede olvidarse.
 - Borrar una persona muestra intentos, asignaciones, logs y aperturas afectados y exige `ELIMINAR PERSONA`.
 - Borrar una unidad permite mover integrantes o confirmar `ELIMINAR UNIDAD`.
+- Borrar una edición exige confirmar «Eliminar edición», incluso con repartos o mensajes enviados. Conserva familia, participantes y otras ediciones, pero no puede retirar mensajes enviados o en curso ni información ya vista.
 - Las ediciones de prueba muestran de forma persistente que los emails se redirigen al correo de acceso del administrador que ejecuta el envío.
 
 ## Configuración de participantes

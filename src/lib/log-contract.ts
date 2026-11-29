@@ -5,7 +5,7 @@ export const operations = [
   "admin.state", "family.create", "island.create", "island.update", "family.layout", "family.draft",
   "participant.create", "participant.update", "participant.deletion_impact", "participant.delete",
   "island.deletion_impact", "island.delete", "family.rename", "edition.list", "edition.create",
-  "edition.update", "edition.island", "edition.participant", "edition.state", "edition.rules",
+  "edition.update", "edition.delete", "edition.island", "edition.participant", "edition.state", "edition.rules",
   "draw.generation", "draw.revocation", "notification.batch", "notification.delivery", "notification.manual",
   "auth.session", "auth.admin", "auth.password", "provider.email", "provider.whatsapp",
   "db.admins.find", "db.admins.create", "db.assignments.list", "db.assignments.owned",
@@ -36,7 +36,7 @@ export const events = [
   "family.created", "family.create_failed", "family.name_updated", "family.name_update_failed", "family.draft_saved", "family.draft_changes", "family.history_deleted", "family.layout_failed",
   "island.created", "island.create_failed", "island.updated", "island.update_failed", "island.delete_failed", "island.deletion_impact_failed",
   "participant.created", "participant.create_failed", "participant.updated", "participant.update_failed", "participant.delete_failed", "participant.deletion_impact_failed",
-  "edition.create_failed", "edition.update_failed", "edition.island_update_failed", "edition.participant_update_failed", "edition.rules_update_failed"
+  "edition.create_failed", "edition.update_failed", "edition.delete_failed", "edition.island_update_failed", "edition.participant_update_failed", "edition.rules_update_failed"
 ] as const;
 export type LogEvent = typeof events[number] | `${OperationName}.${"started" | "succeeded" | "failed" | "slow"}`;
 export const reasons = [

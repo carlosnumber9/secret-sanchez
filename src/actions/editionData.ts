@@ -1,7 +1,7 @@
 import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
 import { availableDeliveryChannel, participantPhoneIsValid } from "@/lib/contact";
-import { lockOwnedFamily, withEditableEdition } from "@/db/locks";
+import { lockOwnedEdition, lockOwnedFamily, withEditableEdition } from "@/db/locks";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
 import {
@@ -82,6 +82,17 @@ export async function updateOwnedEdition(adminId: string, editionId: string, inp
     });
 
   }, r => ({ nextStatus: r.status }));
+}
+
+export async function deleteOwnedEdition(adminId: string, editionId: string, confirmation: boolean) {
+  return observe("edition.delete", { editionId }, async () => {
+    if (confirmation !== true) throw new AppError(400, "CONFIRMATION_REQUIRED", "Confirma que quieres eliminar la edición.");
+    return tracedTransaction(async (tx) => {
+      await lockOwnedEdition(tx, adminId, editionId);
+      await tx.delete(drawEditions).where(eq(drawEditions.id, editionId));
+      return { deletedEditionId: editionId };
+    });
+  });
 }
 
 export async function updateEditionIsland(adminId: string, editionId: string, islandId: string, input: { enabled?: boolean; representativeParticipantId?: string | null }) {

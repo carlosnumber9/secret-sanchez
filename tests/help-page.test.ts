@@ -28,3 +28,13 @@ test("edition configuration no longer mounts the rule editor", async () => {
   assert.match(workspace, /<EditionConfigurator/);
   assert.match(workspace, /<RevokeDraw/);
 });
+
+test("help explains permanent edition deletion without deleting the family", async () => {
+  const help = await source("pages/ayuda.astro");
+  assert.match(help, /papelera de la esquina superior derecha/);
+  assert.match(help, /confirma «Eliminar edición»/);
+  assert.match(help, /borrado es permanente y afecta a todos los administradores/);
+  assert.match(help, /sus enlaces dejan de funcionar/);
+  assert.match(help, /La familia, sus participantes y las demás ediciones se conservan/);
+  assert.match(help, /mensajes ya enviados o en curso no se pueden retirar/);
+});

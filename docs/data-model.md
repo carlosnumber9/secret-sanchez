@@ -61,6 +61,7 @@ Intentos automáticos de email o WhatsApp. La copia de respaldo no crea un log d
 ## Conservación e invalidación
 
 - Revocar un reparto conserva intento, snapshots, asignaciones y logs, pero sus tokens dejan de resolver.
+- Borrar una edición elimina permanentemente `draw_editions` y, mediante las cascadas existentes, `edition_participants`, `edition_island_configs`, `draw_rules`, `exclusion_rules`, todos sus `draws`, `draw_participants`, `draw_islands`, `assignments` y `notification_logs`. Los enlaces dejan de resolver; la familia, sus núcleos, participantes, otras ediciones y la auditoría existente se conservan. No requiere migración. Eliminar una definitiva libera la restricción de definitiva no archivada de ese año.
 - Borrar una persona elimina íntegramente todos los intentos en los que aparece.
 - Borrar un núcleo permite mover sus integrantes o borrarlos aplicando la misma cascada.
 - Los números de intento no se renumeran.

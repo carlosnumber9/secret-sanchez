@@ -56,6 +56,12 @@ El MVP queda completo cuando existe un recorrido real y verificable:
 7. Cada regalador adulto o representante recibe automáticamente su enlace vigente.
 8. El participante abre la revelación sin login.
 9. El organizador consulta envíos, fallos, aperturas e intentos anulados.
+10. Cualquier administrador puede eliminar permanentemente cualquier edición desde su tarjeta, tras confirmar las consecuencias.
+
+El borrado de una edición elimina su configuración, todos sus intentos, asignaciones e historial de envíos e invalida
+sus enlaces. No elimina la familia, sus participantes ni otras ediciones. Afecta al espacio compartido de todos los
+administradores, conserva la auditoría existente y no permite recuperar la edición desde la app. Los mensajes ya
+enviados o en curso y lo que alguien haya visto no pueden retirarse.
 
 ## Fuera del alcance actual
 

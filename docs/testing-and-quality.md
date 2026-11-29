@@ -36,6 +36,7 @@ Prioridad máxima para código de dominio:
 - Asignación de bebés a unidades distintas y no repetidas.
 - Progresión monotónica de estados de WhatsApp.
 - Contrato de renombrado individual: validación de entradas, nombres normalizados y propagación de errores de autorización o revisión.
+- Contrato de borrado de edición: UUID, confirmación explícita, rechazo de campos adicionales, identidad administrativa y respuesta sin datos internos.
 
 Las pruebas del sorteo deben repetir generaciones y validar invariantes, no afirmar una asignación aleatoria exacta.
 
@@ -50,6 +51,7 @@ Las pruebas del sorteo deben repetir generaciones y validar invariantes, no afir
 - Login por contraseña y cookies de Supabase con dobles controlados.
 - Registro de notificaciones y reintentos.
 - Lectura y marcado de una revelación.
+- Borrado de ediciones en cualquier tipo y estado por administradores compartidos; cascadas de todos los intentos, enlaces invalidados, conservación del censo, otras ediciones y auditoría, reemplazo de definitiva y concurrencia con generación y una entrega en curso.
 
 ### End-to-end previsto
 
@@ -87,6 +89,7 @@ También debe cubrir sesión ausente, grupo ajeno, token inválido y sorteo impo
 - Probar sesión válida, inválida y usuario no autorizado.
 - Probar `/r` sin fragmento y con un token inexistente.
 - Para cambios de algoritmo, ejecutar casos pequeños e imposibles con datos controlados.
+- Para el borrado de ediciones, usar datos de prueba: revisar papelera en móvil/escritorio, cancelar con botón/Escape/clic fuera, confirmar, probar error recuperable y eliminar la última tarjeta. Verificar que el censo y otras ediciones siguen intactos y que los enlaces eliminados ya no abren; comprobar también el listado obsoleto cuando otro administrador ya borró la edición.
 
 ## CI implementada
 
