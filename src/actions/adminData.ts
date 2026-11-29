@@ -4,6 +4,7 @@ import { lockOwnedFamily, type Transaction } from "@/db/locks";
 import { getDeletionImpact } from "@/db/queries/deletionImpact";
 import { updateIslandsInBatch, updatePeopleInBatch } from "@/db/bulk-family";
 import { familyRevision } from "@/lib/family-revision";
+import { readLockedFamilySnapshot } from "@/db/family-snapshot";
 import { and, desc, eq, inArray, ne, notExists, sql } from "drizzle-orm";
 import { db, tracedTransaction } from "@/db/client";
 import {
@@ -265,7 +266,8 @@ type FamilyDraftInput = {
 };
 
 function sameIds(actual: string[], expected: string[]) {
-  return actual.length === expected.length && actual.every((id) => expected.includes(id));
+  const ids = new Set(expected);
+  return actual.length === expected.length && actual.every((id) => ids.has(id));
 }
 
 export async function saveOwnedFamilyDraft(adminId: string, familyId: string, draft: FamilyDraftInput) {
@@ -275,10 +277,7 @@ export async function saveOwnedFamilyDraft(adminId: string, familyId: string, dr
         .where(and(eq(families.id, familyId), registeredAdmin(adminId))).for("update").limit(1);
       if (!family) throw new AppError(404, "FAMILY_NOT_FOUND", "No se ha encontrado la familia.");
 
-      const currentIslands = await tx.select().from(familyIslands)
-        .where(eq(familyIslands.familyId, familyId)).for("update");
-      const currentParticipants = await tx.select().from(participants)
-        .where(eq(participants.familyId, familyId)).for("update");
+      const { islands: currentIslands, participants: currentParticipants } = await readLockedFamilySnapshot(tx, familyId);
       if (draft.revision !== familyRevision(currentIslands, currentParticipants)) {
         throw new AppError(409, "FAMILY_DRAFT_STALE", "La familia cambió en otra operación. Conserva tus cambios y recarga antes de guardar.");
       }
@@ -291,15 +290,20 @@ export async function saveOwnedFamilyDraft(adminId: string, familyId: string, dr
         throw new AppError(409, "FAMILY_DRAFT_STALE", "La familia ha cambiado. Recarga la página antes de guardar.");
       }
 
-      const removedIslandIds = currentIslands.map(({ id }) => id).filter((id) => !keptIslandIds.includes(id));
-      const removedParticipantIds = currentParticipants.map(({ id }) => id).filter((id) => !keptParticipantIds.includes(id));
+      const keptIslands = new Set(keptIslandIds);
+      const keptPeople = new Set(keptParticipantIds);
+      const removedIslandIds = currentIslands.map(({ id }) => id).filter((id) => !keptIslands.has(id));
+      const removedParticipantIds = currentParticipants.map(({ id }) => id).filter((id) => !keptPeople.has(id));
       if (!sameIds(removedIslandIds, draft.confirmedIslandDeletionIds)
         || !sameIds(removedParticipantIds, draft.confirmedParticipantDeletionIds)) {
         throw new AppError(409, "FAMILY_DELETION_NOT_CONFIRMED", "Confirma de nuevo los elementos que quieres eliminar.");
       }
 
-      const editions = await tx.select({ id: drawEditions.id }).from(drawEditions)
-        .where(eq(drawEditions.familyId, familyId));
+      const currentById = new Map(currentParticipants.map((participant) => [participant.id, participant]));
+      const needsEditions = draft.islands.some(island => !island.id)
+        || draft.participants.some(person => !person.id || currentById.get(person.id)!.isBaby !== person.isBaby);
+      const editions = needsEditions ? await tx.select({ id: drawEditions.id }).from(drawEditions)
+        .where(eq(drawEditions.familyId, familyId)) : [];
       const currentIslandById = new Map(currentIslands.map((island) => [island.id, island]));
       const preparedIslands = draft.islands.map((item) => ({ ...item, id: item.id ?? crypto.randomUUID(), isNew: !item.id }));
       const islandIdByClientId = new Map(preparedIslands.map((item) => [item.clientId, item.id]));
@@ -318,7 +322,6 @@ export async function saveOwnedFamilyDraft(adminId: string, familyId: string, dr
         await tx.delete(participants).where(inArray(participants.id, removedParticipantIds));
       }
 
-      const currentById = new Map(currentParticipants.map((participant) => [participant.id, participant]));
       const preparedPeople = draft.participants.map((item) => {
         const familyIslandId = islandIdByClientId.get(item.familyIslandClientId);
         if (!familyIslandId) throw new AppError(422, "ISLAND_MISMATCH", "Una persona apunta a una unidad inexistente.");
@@ -358,6 +361,12 @@ export async function saveOwnedFamilyDraft(adminId: string, familyId: string, dr
 
       logCommitted("family.draft_changes", { familyId, createdCount: newIslands.length + newPeople.length, updatedCount: changedIslands.length + changedPeople.length, deletedCount: removedIslandIds.length + removedParticipantIds.length, affectedEditions: editions.length });
 
+      const peopleByIsland = new Map<string, typeof savedParticipants>();
+      for (const person of savedParticipants) {
+        const people = peopleByIsland.get(person.familyIslandId) ?? [];
+        people.push(person);
+        peopleByIsland.set(person.familyIslandId, people);
+      }
       return {
         revision: familyRevision(savedIslands, savedParticipants),
         islands: savedIslands.map((island) => ({
@@ -365,8 +374,7 @@ export async function saveOwnedFamilyDraft(adminId: string, familyId: string, dr
           clientId: island.clientId,
           name: island.name,
           color: island.color ?? "#d6a84f",
-          participants: savedParticipants
-            .filter(({ familyIslandId }) => familyIslandId === island.id)
+          participants: (peopleByIsland.get(island.id) ?? [])
             .sort((a, b) => a.sortOrder - b.sortOrder)
             .map((participant) => ({
               id: participant.id,

@@ -19,3 +19,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - Redirecciones legacy: GET/HEAD de las cinco rutas antiguas se resuelven antes de consultar sesión o BD; el destino sigue protegido y las mutaciones no usan este atajo.
 - Recursos comunes de administración y login: fondo estático, sin descargar ni ejecutar el chunk 3D, modelo o textura. La revelación pública conserva el fondo diferido y sus políticas de accesibilidad.
 - `PATCH /api/admin/families/[id]/name`: la UI usa el endpoint incremental en lugar de transmitir el censo completo. El servidor lee una instantánea relacional para validar la revisión bajo el bloqueo de familia; mantiene el hash y la detección de conflictos existentes.
+- `PATCH /api/admin/families/[id]/layout`: instantánea en un viaje, ediciones consultadas solo para altas o cambios de bebé y búsquedas con Map/Set. Conserva la revisión y serialización de la familia y la actualización masiva de diferencias.
