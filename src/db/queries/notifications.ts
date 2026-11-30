@@ -88,15 +88,33 @@ export async function claimNotificationAttempt(input: {
 
 export async function applyWhatsappEvent(providerMessageId: string, status: WhatsappDeliveryStatus) {
   return observe("db.webhook.whatsapp", { providerMessageId, channel: "whatsapp", nextStatus: status }, async () => {
-    const [updated] = await db.update(notificationLogs).set({ status, error: status === "failed" ? "delivery_failed" : null })
-      .where(and(eq(notificationLogs.providerMessageId, providerMessageId), eq(notificationLogs.channel, "whatsapp"),
-        inArray(notificationLogs.status, [...previousStatusesFor(status)]),
-        or(ne(notificationLogs.status, status), sql`${notificationLogs.error} is distinct from ${status === "failed" ? "delivery_failed" : null}`))).returning({ notificationId: notificationLogs.id, assignmentId: notificationLogs.assignmentId });
-    if (updated) return { found: true, applied: true, ...updated, nextStatus: status };
-    const existing = await findNotificationByProviderMessageId(providerMessageId);
-    return { found: Boolean(existing), applied: false, notificationId: existing?.id, assignmentId: existing?.assignmentId, nextStatus: existing?.status };
+    return applyProviderTransition(providerMessageId, "whatsapp", status, status === "failed" ? "delivery_failed" : null, [...previousStatusesFor(status)]);
 
   }, undefined, { debug: true });
+}
+
+async function applyProviderTransition(providerMessageId: string, channel: "email" | "whatsapp", status: typeof notificationLogs.$inferSelect["status"], error: string | null, previous: Array<typeof notificationLogs.$inferSelect["status"]>) {
+  const condition = and(
+    eq(notificationLogs.providerMessageId, providerMessageId), eq(notificationLogs.channel, channel),
+    inArray(notificationLogs.status, previous),
+    or(ne(notificationLogs.status, status), sql`${notificationLogs.error} is distinct from ${error}`),
+    channel === "email" ? sql`(${notificationLogs.error} is null or ${notificationLogs.error} not in ('email_bounced', 'email_complained', 'email_suppressed'))` : undefined
+  );
+  const [result] = await db.execute<{
+    found: boolean; applied: boolean; notificationId: string; assignmentId: string; nextStatus: typeof notificationLogs.$inferSelect["status"];
+  }>(sql`
+    with applied as (
+      update notification_logs set status = ${status}::notification_status, error = ${error}
+      where ${condition}
+      returning id, assignment_id, status
+    )
+    select true as found, true as applied, id as "notificationId", assignment_id as "assignmentId", status as "nextStatus" from applied
+    union all
+    select ${channel === "email" ? sql`n.channel = 'email'` : sql`true`}, false, n.id, n.assignment_id, n.status
+    from notification_logs n where n.provider_message_id = ${providerMessageId} and not exists (select 1 from applied)
+    limit 1
+  `);
+  return result ?? { found: false, applied: false, notificationId: undefined, assignmentId: undefined, nextStatus: undefined };
 }
 
 export async function listCurrentNotificationLogsForDraw(drawId: string) {
