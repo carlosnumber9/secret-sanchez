@@ -88,7 +88,8 @@ export async function createOwnedEdition(adminId: string, input: { familyId: str
 
 export async function updateOwnedEdition(adminId: string, editionId: string, input: { name?: string; year?: number }) {
   return observe("edition.update", { editionId, changedFields: Object.keys(input) }, async () => {
-    return withEditableEdition(adminId, editionId, async (tx) => {
+    return withEditableEdition(adminId, editionId, async (tx, owned) => {
+      if (Object.entries(input).every(([key, value]) => owned.edition[key as keyof typeof input] === value)) return owned.edition;
       const [edition] = await tx.update(drawEditions).set({ ...input, updatedAt: new Date() }).where(eq(drawEditions.id, editionId)).returning();
       return edition;
     });
