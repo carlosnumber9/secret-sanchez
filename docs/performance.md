@@ -38,3 +38,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `DELETE /api/admin/editions/[id]`: el bloqueo compartido con generación/revocación resuelve y bloquea la familia en un viaje, en lugar de consultar primero su ID. Conserva orden de bloqueo, relectura de edición y cascadas atómicas.
 - `PATCH /api/admin/editions/[id]`: reutiliza la fila recién bloqueada y no escribe ni modifica updatedAt cuando nombre/año no cambian.
 - `GET /api/admin/editions`: proyecta solo identificación y campos visibles del historial; no devuelve configuración de familia, fechas internas ni identidad del creador repetidas en cada fila.
+- `POST /api/admin/notifications/manual`: elimina el JOIN de familia redundante y selecciona solo ciphertext, estado e IDs de auditoría, sin cargar contactos, nombres, receptor ni hash del token. Mantiene autorización y auditoría antes de devolver el enlace.

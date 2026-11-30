@@ -2,7 +2,7 @@ import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { assignments, drawEditions, drawIslands, drawParticipants, draws, families, notificationLogs } from "@/db/schema";
+import { assignments, drawEditions, drawIslands, drawParticipants, draws, notificationLogs } from "@/db/schema";
 
 export async function listAssignmentsForDraw(drawId: string) {
   return observe("db.assignments.list", { drawId }, async () => {
@@ -19,11 +19,16 @@ export async function listAssignmentsForDraw(drawId: string) {
 export async function getOwnedAssignment(assignmentId: string, adminId: string) {
   return observe("db.assignments.owned", { assignmentId }, async () => {
     const [row] = await db
-      .select({ assignment: assignments, giver: drawParticipants, giverIsland: drawIslands, draw: draws, edition: drawEditions, family: families })
+      .select({
+        assignment: { id: assignments.id, revealTokenCiphertext: assignments.revealTokenCiphertext },
+        giver: { id: drawParticipants.id, sourceParticipantId: drawParticipants.sourceParticipantId },
+        giverIsland: { id: drawIslands.id, sourceFamilyIslandId: drawIslands.sourceFamilyIslandId, representativeSourceParticipantId: drawIslands.representativeSourceParticipantId },
+        draw: { id: draws.id, status: draws.status },
+        edition: { id: drawEditions.id, kind: drawEditions.kind }
+      })
       .from(assignments)
       .innerJoin(draws, eq(assignments.drawId, draws.id))
       .innerJoin(drawEditions, eq(draws.editionId, drawEditions.id))
-      .innerJoin(families, eq(drawEditions.familyId, families.id))
       .leftJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
       .leftJoin(drawIslands, eq(assignments.giverIslandId, drawIslands.id))
       .where(and(eq(assignments.id, assignmentId), registeredAdmin(adminId)))
