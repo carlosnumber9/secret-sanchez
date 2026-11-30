@@ -146,15 +146,7 @@ export async function getDrawExposure(drawId: string) {
 export async function applyEmailEvent(providerMessageId: string, event: EmailEvent) {
   return observe("db.webhook.email", { providerMessageId, channel: "email" }, async () => {
     const transition = emailTransition(event);
-    const [updated] = await db.update(notificationLogs).set({ status: transition.status, error: transition.error })
-      .where(and(eq(notificationLogs.providerMessageId, providerMessageId), eq(notificationLogs.channel, "email"),
-        inArray(notificationLogs.status, transition.previous as Array<(typeof notificationLogs.$inferSelect)["status"]>),
-        or(ne(notificationLogs.status, transition.status), sql`${notificationLogs.error} is distinct from ${transition.error}`),
-        sql`(${notificationLogs.error} is null or ${notificationLogs.error} not in ('email_bounced', 'email_complained', 'email_suppressed'))`))
-      .returning({ notificationId: notificationLogs.id, assignmentId: notificationLogs.assignmentId });
-    if (updated) return { found: true, applied: true, ...updated, nextStatus: transition.status };
-    const existing = await findNotificationByProviderMessageId(providerMessageId);
-    return { found: existing?.channel === "email", applied: false, notificationId: existing?.id, assignmentId: existing?.assignmentId, nextStatus: existing?.status };
+    return applyProviderTransition(providerMessageId, "email", transition.status, transition.error, [...transition.previous]);
 
   }, undefined, { debug: true });
 }
