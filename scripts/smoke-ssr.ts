@@ -38,6 +38,7 @@ for (const pathname of ["/login", "/r"]) {
   assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
   assert.match(response.headers.get("Content-Security-Policy")!, /frame-ancestors 'none'/);
   const html = await response.text();
+  if (pathname === "/login") assert.match(html, /data-animated="false"/);
   const meta = [...html.matchAll(/<meta\b[^>]+>/gi)].map(([tag]) => tag).find((tag) => /http-equiv="content-security-policy"/i.test(tag));
   const csp = response.headers.get("Content-Security-Policy") || (meta && /content="([^"]+)"/.exec(meta)?.[1]);
   assert.ok(csp, `CSP ausente en ${pathname}`);
@@ -47,6 +48,12 @@ for (const pathname of ["/login", "/r"]) {
     if (/\bsrc=|type="application\/(?:json|ld\+json)"/.test(attributes) || !content.trim()) continue;
     assert.ok(["sha256", "sha384", "sha512"].some((algorithm) => csp.includes(`${algorithm}-${createHash(algorithm).update(content).digest("base64")}`)), `Script inline sin hash permitido en ${pathname}`);
   }
+}
+for (const pathname of ["/inicio", "/sorteo", "/envios", "/ediciones", "/ediciones/nueva"]) {
+  const redirected = await request(pathname);
+  assert.equal(redirected.status, 302);
+  assert.equal(redirected.headers.get("location"), pathname === "/ediciones/nueva" ? "/?crear-edicion=1" : "/");
+  assert.equal(events.some(event => event.requestId === redirected.headers.get("X-Request-Id") && event.event === "auth.session.started"), false);
 }
 const protectedPage = await request("/");
 assert.equal(protectedPage.status, 302);
@@ -88,19 +95,23 @@ try {
     assert.match(String(input), /^https:\/\/project\.example\.invalid\/auth\/v1\/user/);
     return Response.json({ id: verifiedUserId, aud: "authenticated", email: "smoke-admin@example.invalid" });
   };
-  const accessToken = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.synthetic`;
-  const session = { access_token: accessToken, refresh_token: "synthetic-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: { id: authUserId, aud: "authenticated" } };
-  const cookie = `sb-project-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`;
+  function cookieFor(userId: string) {
+    const accessToken = `${Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.${Buffer.alloc(32).toString("base64url")}`;
+    const session = { access_token: accessToken, refresh_token: "synthetic-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: { id: userId, aud: "authenticated" } };
+    return `sb-project-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`;
+  }
+  const cookie = cookieFor(authUserId);
   for (const pathname of ["/", "/familia", "/api/admin/editions"]) {
     const authorized = await request(pathname, { headers: { Cookie: cookie } });
     assert.equal(authorized.status, 200);
-    await authorized.text();
+    const html = await authorized.text();
+    if (pathname === "/" || pathname === "/familia") assert.match(html, /data-animated="false"/);
     const completed = events.find((event) => event.event === "request.completed" && event.requestId === authorized.headers.get("X-Request-Id"));
     assert.equal(completed?.adminId, admin.id);
     assert.equal(completed?.authUserId, authUserId);
   }
   verifiedUserId = crypto.randomUUID();
-  const forbidden = await request("/api/admin/editions", { headers: { Cookie: cookie } });
+  const forbidden = await request("/api/admin/editions", { headers: { Cookie: cookieFor(verifiedUserId) } });
   assert.equal(forbidden.status, 403);
   const denied = events.find((event) => event.event === "auth.access_denied" && event.requestId === forbidden.headers.get("X-Request-Id"));
   assert.equal(denied?.authUserId, verifiedUserId);

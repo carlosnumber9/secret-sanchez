@@ -50,3 +50,5 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 Las pruebas verifican JWT ES256 con claves generadas localmente, reutilización de JWKS entre clientes y rechazo de firmas alteradas o tokens caducados. El fallback simétrico y el logout se prueban con respuestas HTTP sintéticas, nunca contra Supabase real.
 
 La integración usa PostgreSQL temporal en loopback. Comprueba un viaje de negocio para historial, censo, configuración sin reparto, resumen de sorteo y cada impacto destructivo; dos para entregas o configuración con reparto y auditoría ya detectada. También contrasta las inserciones SQL con las combinaciones de la política de contacto, los movimientos ordenados y los permisos. Estos conteos excluyen autenticación y no son mediciones de latencia en Production.
+
+El smoke SSR ejecuta el handler compilado con valores sintéticos: comprueba privacidad/CSP, autorización, fondo estático de administración/login y redirecciones legacy sin consulta de sesión.
