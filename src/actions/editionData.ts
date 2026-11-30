@@ -31,7 +31,10 @@ async function getOwnedEdition(editionId: string, adminId: string) {
 
 export async function listOwnedEditions(adminId: string) {
   return observe("edition.list", {}, async () => {
-    return db.select({ edition: drawEditions, family: families }).from(drawEditions)
+    return db.select({
+      edition: { id: drawEditions.id, name: drawEditions.name, year: drawEditions.year, kind: drawEditions.kind, status: drawEditions.status },
+      family: { id: families.id, name: families.name }
+    }).from(drawEditions)
       .innerJoin(families, eq(drawEditions.familyId, families.id))
       .where(registeredAdmin(adminId))
       .orderBy(desc(drawEditions.year), desc(drawEditions.createdAt));
