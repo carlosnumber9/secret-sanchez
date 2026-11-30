@@ -6,10 +6,13 @@ import { createTransport } from "nodemailer";
 import { sendEmailNotification } from "../../src/services/notifications/sendEmailNotification";
 
 // Loopback only: this server never forwards email or uses external credentials.
-async function smtpFixture(mode: "accept" | "reject" | "defer" | "hang", work: (port: number, message: () => string) => Promise<void>) {
+async function smtpFixture(mode: "accept" | "reject" | "defer" | "hang", work: (port: number, message: () => string, stats: () => { connections: number; messages: number }) => Promise<void>) {
   const sockets = new Set<Socket>();
   let received = "";
+  let connections = 0;
+  let messages = 0;
   const server = createServer(socket => {
+    connections++;
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
     socket.on("error", () => {});
@@ -27,6 +30,7 @@ async function smtpFixture(mode: "accept" | "reject" | "defer" | "hang", work: (
         if (data) {
           if (line !== ".") { received += line + "\r\n"; continue; }
           data = false;
+          messages++;
           if (mode === "hang") continue;
           socket.write(mode === "accept" ? "250 synthetic accepted\r\n" : mode === "reject" ? "550 synthetic refused\r\n" : "451 synthetic temporary refusal\r\n");
         } else if (line.startsWith("EHLO")) socket.write("250-localhost\r\n250 PIPELINING\r\n");
@@ -39,7 +43,7 @@ async function smtpFixture(mode: "accept" | "reject" | "defer" | "hang", work: (
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  try { await work((server.address() as { port: number }).port, () => received); }
+  try { await work((server.address() as { port: number }).port, () => received, () => ({ connections, messages })); }
   finally {
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
@@ -70,5 +74,23 @@ test("SMTP cancellation closes a connection awaiting final acceptance and leaves
     const delivery = { sender: "sender@example.invalid", transport: transport(port) };
     await assert.rejects(sendEmailNotification(message, delivery), /outcome unknown/);
     assert.match(body(), /Content-Type: multipart\/alternative/);
+  });
+});
+
+test("SMTP batches reuse one connection for concurrent sends without automatic requeues", async () => {
+  await smtpFixture("accept", async (port, _body, stats) => {
+    const pooled = createTransport({
+      host: "127.0.0.1", port, secure: false, ignoreTLS: true, logger: false, debug: false,
+      pool: true, maxConnections: 1, maxMessages: 4, maxRequeues: 0
+    });
+    const delivery = { sender: "sender@example.invalid", transport: pooled };
+    try {
+      const results = await Promise.all([
+        sendEmailNotification(message, delivery, false),
+        sendEmailNotification(message, delivery, false)
+      ]);
+      assert.ok(results.every(result => result.ok));
+      assert.deepEqual(stats(), { connections: 1, messages: 2 });
+    } finally { pooled.close(); }
   });
 });
