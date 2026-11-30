@@ -128,6 +128,10 @@ test("partial participant options preserve other fields, reject invalid roles an
   const disabled = await updateEditionParticipant(data.admin.id, data.edition.id, data.people[0].id, { enabled: false, canReceive: false });
   assert.equal(disabled.enabled, false);
   assert.equal(disabled.canReceive, false);
+  await db.update(s.editionParticipants).set({ preferredChannel: "manual" }).where(eq(s.editionParticipants.id, disabled.id));
+  const legacy = await updateEditionParticipant(data.admin.id, data.edition.id, data.people[0].id, { canReceive: true });
+  assert.equal(legacy.preferredChannel, null);
+  assert.equal(legacy.enabled, false);
 }));
 
 test("notification reservation and concurrent status events preserve invariants", async () => fixture(async (data) => {
