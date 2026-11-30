@@ -15,6 +15,7 @@ import { NotificationRateLimitError } from "@/services/notifications/retry";
 import { mapConcurrent } from "@/lib/concurrency";
 import { sendEmailNotification } from "@/services/notifications/sendEmailNotification";
 import { sendWhatsappNotification } from "@/services/notifications/sendWhatsappNotification";
+import { getGmailDelivery } from "@/lib/gmail";
 
 type SendInput = {
   admin: {
@@ -55,60 +56,68 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
     let retryAfterSeconds = 0;
     let nextSendAt = Date.now();
     const cursor = Math.min(input.cursor ?? 0, total);
-    await mapConcurrent(batch, 2, async ({ row: { assignment, giver, giverIsland }, deliveryChannel }) => observe("notification.delivery", { assignmentId: assignment.id, channel: deliveryChannel }, async () => {
-      if (retryAfterSeconds) { skipped++; logger.info("notification.job", { result: "skipped", reason: "cooldown" }); return; }
-      if (!assignment.revealTokenCiphertext) { skipped++; logger.info("notification.job", { result: "skipped", reason: "missing_ciphertext" }); return; }
-      const name = giver?.name ?? giverIsland?.representativeName ?? "Familia";
-      const recipient = deliveryChannel === "email"
-        ? (owned.edition.kind === "test" ? (env.environment === "production" ? input.admin.email : env.notificationTestEmail!) : giver?.email ?? giverIsland?.representativeEmail)
-        : (owned.edition.kind === "test" ? kapsoTestRecipientPhone : giver?.phone ?? giverIsland?.representativePhone);
-      if (!recipient) { failed++; logger.warn("notification.job", { result: "rejected", reason: "missing_contact" }); return; }
-      const attemptKey = buildNotificationAttemptKey(input.idempotencyKey, assignment.id, deliveryChannel);
-      const log = await claimNotificationAttempt({ assignmentId: assignment.id, channel: deliveryChannel, recipient, mode: input.mode, idempotencyKey: attemptKey });
-      if (!log) { skipped++; return; }
-      addLogFields({ notificationId: log.id });
-      const slot = Math.max(Date.now(), nextSendAt);
-      nextSendAt = slot + 550;
-      await new Promise((resolve) => setTimeout(resolve, Math.max(0, slot - Date.now())));
-      const [current] = await db.select({ id: draws.id }).from(draws)
-        .where(and(eq(draws.id, owned.draw.id), ne(draws.status, "revoked"))).limit(1);
-      if (!current) {
-        await updateNotificationLog(log.id, { status: "failed", error: "draw_revoked" });
-        throw new AppError(409, "DRAW_REVOKED", "El reparto fue anulado. Se han detenido los envíos pendientes.");
-      }
-      try {
-        if (retryAfterSeconds) throw new NotificationRateLimitError(String(retryAfterSeconds));
-        addLogFields({ stage: "decrypt" });
-        const revealUrl = buildRevealUrl(appUrl, decryptRevealToken(assignment.revealTokenCiphertext));
-        addLogFields({ stage: "provider" });
-        const result = deliveryChannel === "email"
-          ? await transports.email({ to: log.recipient, name, revealUrl, testMode: owned.edition.kind === "test" })
-          : await transports.whatsapp({ phone: log.recipient, name, revealUrl });
-        if (!result.ok) {
-          logger.warn("notification.job", { result: "rejected", reason: "provider_rejected" });
-          failed++;
-          addLogFields({ stage: "persistence" });
-          await updateNotificationLog(log.id, { status: "failed", error: "provider_rejected" });
-        } else {
-          logger.info("notification.job", { result: "accepted", providerMessageId: result.providerMessageId });
-          sent++;
-          addLogFields({ stage: "persistence", providerMessageId: result.providerMessageId });
-          const saved = await updateNotificationLog(log.id, { status: "sent", providerMessageId: result.providerMessageId, sentAt: new Date(), error: null });
-          logger.info("notification.persisted", { result: saved ? "applied" : "ignored", nextStatus: saved?.status, reason: saved ? "applied" : "unchanged" });
+    const pooledEmail = transports.email === sendEmailNotification && batch.some(job => job.deliveryChannel === "email") ? getGmailDelivery(true) : undefined;
+    const emailTransport = pooledEmail
+      ? (message: Parameters<typeof sendEmailNotification>[0]) => sendEmailNotification(message, pooledEmail, false)
+      : transports.email;
+    try {
+      await mapConcurrent(batch, 2, async ({ row: { assignment, giver, giverIsland }, deliveryChannel }) => observe("notification.delivery", { assignmentId: assignment.id, channel: deliveryChannel }, async () => {
+        if (retryAfterSeconds) { skipped++; logger.info("notification.job", { result: "skipped", reason: "cooldown" }); return; }
+        if (!assignment.revealTokenCiphertext) { skipped++; logger.info("notification.job", { result: "skipped", reason: "missing_ciphertext" }); return; }
+        const name = giver?.name ?? giverIsland?.representativeName ?? "Familia";
+        const recipient = deliveryChannel === "email"
+          ? (owned.edition.kind === "test" ? (env.environment === "production" ? input.admin.email : env.notificationTestEmail!) : giver?.email ?? giverIsland?.representativeEmail)
+          : (owned.edition.kind === "test" ? kapsoTestRecipientPhone : giver?.phone ?? giverIsland?.representativePhone);
+        if (!recipient) { failed++; logger.warn("notification.job", { result: "rejected", reason: "missing_contact" }); return; }
+        const attemptKey = buildNotificationAttemptKey(input.idempotencyKey, assignment.id, deliveryChannel);
+        const log = await claimNotificationAttempt({ assignmentId: assignment.id, channel: deliveryChannel, recipient, mode: input.mode, idempotencyKey: attemptKey });
+        if (!log) { skipped++; return; }
+        addLogFields({ notificationId: log.id });
+        const slot = Math.max(Date.now(), nextSendAt);
+        nextSendAt = slot + 550;
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, slot - Date.now())));
+        const [current] = await db.select({ id: draws.id }).from(draws)
+          .where(and(eq(draws.id, owned.draw.id), ne(draws.status, "revoked"))).limit(1);
+        if (!current) {
+          await updateNotificationLog(log.id, { status: "failed", error: "draw_revoked" });
+          throw new AppError(409, "DRAW_REVOKED", "El reparto fue anulado. Se han detenido los envíos pendientes.");
         }
-      } catch (error) {
-        if (error instanceof NotificationRateLimitError) {
-          retryAfterSeconds = Math.max(retryAfterSeconds, error.retryAfterSeconds);
-          logger.warn("notification.job", { result: "retry", reason: "rate_limited", retryAfterSeconds });
-          await updateNotificationLog(log.id, { status: "pending", error: `rate_limited:${Date.now() + retryAfterSeconds * 1000}` });
-        } else {
-          unknown++;
-          logger.warn("notification.job", { result: "unknown", reason: "outcome_unknown" });
-          const errorId = logger.error(`notification.${deliveryChannel}_exception`, error, { assignmentId: assignment.id, drawId: owned.draw.id });
-          await updateNotificationLog(log.id, { status: "pending", error: `outcome_unknown:${errorId}` });
+        try {
+          if (retryAfterSeconds) throw new NotificationRateLimitError(String(retryAfterSeconds));
+          addLogFields({ stage: "decrypt" });
+          const revealUrl = buildRevealUrl(appUrl, decryptRevealToken(assignment.revealTokenCiphertext));
+          addLogFields({ stage: "provider" });
+          const result = deliveryChannel === "email"
+            ? await emailTransport({ to: log.recipient, name, revealUrl, testMode: owned.edition.kind === "test" })
+            : await transports.whatsapp({ phone: log.recipient, name, revealUrl });
+          if (!result.ok) {
+            logger.warn("notification.job", { result: "rejected", reason: "provider_rejected" });
+            failed++;
+            addLogFields({ stage: "persistence" });
+            await updateNotificationLog(log.id, { status: "failed", error: "provider_rejected" });
+          } else {
+            logger.info("notification.job", { result: "accepted", providerMessageId: result.providerMessageId });
+            sent++;
+            addLogFields({ stage: "persistence", providerMessageId: result.providerMessageId });
+            const saved = await updateNotificationLog(log.id, { status: "sent", providerMessageId: result.providerMessageId, sentAt: new Date(), error: null });
+            logger.info("notification.persisted", { result: saved ? "applied" : "ignored", nextStatus: saved?.status, reason: saved ? "applied" : "unchanged" });
+          }
+        } catch (error) {
+          if (error instanceof NotificationRateLimitError) {
+            retryAfterSeconds = Math.max(retryAfterSeconds, error.retryAfterSeconds);
+            logger.warn("notification.job", { result: "retry", reason: "rate_limited", retryAfterSeconds });
+            await updateNotificationLog(log.id, { status: "pending", error: `rate_limited:${Date.now() + retryAfterSeconds * 1000}` });
+          } else {
+            unknown++;
+            logger.warn("notification.job", { result: "unknown", reason: "outcome_unknown" });
+            const errorId = logger.error(`notification.${deliveryChannel}_exception`, error, { assignmentId: assignment.id, drawId: owned.draw.id });
+            await updateNotificationLog(log.id, { status: "pending", error: `outcome_unknown:${errorId}` });
+          }
         }
-      }
-    }, undefined, { provider: true }));
+      }, undefined, { provider: true }));
+    } finally {
+      pooledEmail?.transport.close();
+    }
 
     const allCovered = await hasNotificationCoverage(owned.draw.id);
     let finalized = false;

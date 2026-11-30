@@ -1,7 +1,7 @@
 import { createTransport } from "nodemailer";
 import { getEnv } from "@/lib/env";
 
-export function createGmailTransport(credentials: { user: string; password: string }) {
+export function createGmailTransport(credentials: { user: string; password: string }, pooled = false) {
   return createTransport({
     host: "smtp.gmail.com",
     port: 465,
@@ -11,7 +11,8 @@ export function createGmailTransport(credentials: { user: string; password: stri
     connectionTimeout: 5_000,
     greetingTimeout: 5_000,
     socketTimeout: 10_000,
-    pool: false,
+    pool: pooled,
+    ...(pooled ? { maxConnections: 1, maxMessages: 4, maxRequeues: 0 } : {}),
     logger: false,
     debug: false,
     disableFileAccess: true,
@@ -19,11 +20,11 @@ export function createGmailTransport(credentials: { user: string; password: stri
   });
 }
 
-export function getGmailDelivery() {
+export function getGmailDelivery(pooled = false) {
   const { gmailUser, gmailAppPassword } = getEnv();
   if (!gmailUser || !gmailAppPassword) return null;
   return {
     sender: gmailUser,
-    transport: createGmailTransport({ user: gmailUser, password: gmailAppPassword })
+    transport: createGmailTransport({ user: gmailUser, password: gmailAppPassword }, pooled)
   };
 }

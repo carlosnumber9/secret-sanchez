@@ -21,7 +21,7 @@ export type EmailDelivery = {
   };
 };
 
-export async function sendEmailNotification(input: Input, delivery?: EmailDelivery | null) {
+export async function sendEmailNotification(input: Input, delivery?: EmailDelivery | null, closeTransport = true) {
   return observe("provider.email", { provider: "gmail" }, async () => {
     const gmail = delivery === undefined ? getGmailDelivery() : delivery;
     if (!gmail) {
@@ -62,7 +62,7 @@ export async function sendEmailNotification(input: Input, delivery?: EmailDelive
       logger.warn("provider.result", { ...diagnostics, result: "unknown", reason: "outcome_unknown" });
       throw new Error("Email outcome unknown.", { cause: error });
     } finally {
-      gmail.transport.close();
+      if (closeTransport) gmail.transport.close();
     }
   }, result => ({ result: result.ok ? "accepted" : "rejected", providerMessageId: result.providerMessageId }), { provider: true });
 }

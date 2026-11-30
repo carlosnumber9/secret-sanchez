@@ -41,6 +41,30 @@ test("Gmail transport uses TLS, bounded timeouts and no SMTP payload logging", (
   transport.close();
 });
 
+test("batch SMTP pooling is bounded and never automatically requeues uncertain messages", () => {
+  const transport = createGmailTransport({ user: "sender@example.invalid", password: "synthetic-app-password" }, true);
+  const options = transport.options as Record<string, unknown>;
+  assert.equal(options.pool, true);
+  assert.equal(options.maxConnections, 1);
+  assert.equal(options.maxMessages, 4);
+  assert.equal(options.maxRequeues, 0);
+  transport.close();
+});
+
+test("a batch owns the shared email transport until all sends finish", async t => {
+  setup(t);
+  let closed = 0;
+  const delivery: EmailDelivery = { sender: "sender@example.invalid", transport: {
+    async sendMail() { return { accepted: [email.to], rejected: [], messageId: "synthetic" }; },
+    close() { closed++; }
+  } };
+  await sendEmailNotification(email, delivery, false);
+  await sendEmailNotification(email, delivery, false);
+  assert.equal(closed, 0);
+  delivery.transport.close();
+  assert.equal(closed, 1);
+});
+
 test("Gmail acceptance and rejection retain safe IDs and status without contacts or bodies", async t => {
   const logs = setup(t);
   const whatsappId = `wamid.${randomUUID()}`;
