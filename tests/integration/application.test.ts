@@ -4,8 +4,9 @@ import test, { after } from "node:test";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../src/db/client";
 import * as s from "../../src/db/schema";
-import { createOwnedEdition, deleteOwnedEdition, generateEditionDraw, updateOwnedEdition, revokeEditionDraw, getEditionAppState, listOwnedEditions, updateEditionParticipant } from "../../src/actions/editionData";
-import { createOwnedGroup, getAdminAppState, saveOwnedFamilyDraft, deleteOwnedParticipant, updateOwnedParticipant, updateOwnedIsland } from "../../src/actions/adminData";
+import { createOwnedEdition, deleteOwnedEdition, generateEditionDraw, updateOwnedEdition, revokeEditionDraw, getEditionAppState, getEditionDrawPage, listOwnedEditions, updateEditionParticipant } from "../../src/actions/editionData";
+import { createOwnedGroup, createOwnedIsland, deleteOwnedIsland, getAdminAppState, saveOwnedFamilyDraft, deleteOwnedParticipant, updateOwnedParticipant, updateOwnedIsland, getParticipantDeletionImpact, getIslandDeletionImpact } from "../../src/actions/adminData";
+import { availableDeliveryChannel, participantPhoneIsValid } from "../../src/lib/contact";
 import { renameOwnedFamilyMember } from "../../src/actions/familyNames";
 import { sendAdminNotifications } from "../../src/actions/notifications";
 import { claimNotificationAttempt, applyWhatsappEvent, updateNotificationLog } from "../../src/db/queries/notifications";
@@ -773,3 +774,71 @@ test("logout still clears cookies while identity enrichment remains pending", as
   assert.ok(entries.some((entry) => entry.event === "auth.identity_unavailable"));
   assert.equal(entries.find((entry) => entry.event === "auth.logout_succeeded")?.authUserId, undefined);
 });
+
+test("read views keep bounded business query counts and preserve authorization", async () => fixture(async data => {
+  const previous = db.$client.options.debug;
+  let queries = 0;
+  db.$client.options.debug = () => { queries++; };
+  async function counted<T>(count: number, work: () => Promise<T>) {
+    queries = 0;
+    const value = await work();
+    assert.equal(queries, count);
+    return value;
+  }
+  try {
+    const history = await counted(1, () => getAdminAppState(data.admin.id, { census: false }));
+    assert.equal(history.editions[0].id, data.edition.id);
+    const census = await counted(1, () => getAdminAppState(data.admin.id, { editions: false }));
+    assert.equal(census.participants.length, 3);
+    const configuration = await counted(1, () => getEditionAppState(data.admin.id, data.edition.id));
+    assert.equal(configuration.participants.length, 3);
+    const drawPage = await counted(1, () => getEditionDrawPage(data.admin.id, data.edition.id));
+    assert.equal(drawPage.participantCount, 3);
+    assert.equal(drawPage.currentDraw, null);
+    assert.deepEqual((await counted(1, () => getEditionAppState(data.admin.id, data.edition.id, "deliveries"))).deliveries, []);
+    const impact = await counted(1, () => getParticipantDeletionImpact(data.admin.id, data.people[0].id));
+    assert.equal(impact.editions, 1);
+    assert.equal(impact.draws, 0);
+    const islandImpact = await counted(1, () => getIslandDeletionImpact(data.admin.id, data.islands[0].id));
+    assert.equal(islandImpact.participants, 1);
+    assert.equal(islandImpact.draws, 0);
+    await generation(data);
+    const active = await counted(1, () => getEditionDrawPage(data.admin.id, data.edition.id));
+    assert.ok(active.currentDraw?.id);
+    assert.equal(active.participantCount, 0);
+    assert.equal((await counted(2, () => getEditionAppState(data.admin.id, data.edition.id, "deliveries"))).deliveries.length, 3);
+    assert.ok((await counted(2, () => getEditionAppState(data.admin.id, data.edition.id))).currentDraw);
+    const exposed = await counted(1, () => getIslandDeletionImpact(data.admin.id, data.islands[0].id));
+    assert.equal(exposed.assignments, 3);
+    const unknown = crypto.randomUUID();
+    assert.equal((await getAdminAppState(unknown, { census: false })).family, null);
+    assert.equal((await getAdminAppState(unknown, { editions: false })).family, null);
+    await assert.rejects(getEditionDrawPage(unknown, data.edition.id), { code: "EDITION_NOT_FOUND" });
+    await assert.rejects(getIslandDeletionImpact(unknown, data.islands[0].id), { code: "ISLAND_NOT_FOUND" });
+  } finally { db.$client.options.debug = previous; }
+}));
+
+test("insert-select edition defaults match the contact policy across channel combinations", async () => fixture(async data => {
+  const values = (["email", "whatsapp", "both", "manual", null] as const).flatMap(preferredChannel =>
+    [null, "safe@example.invalid"].flatMap(email =>
+      [null, "+34600000000", "invalid"].map(phone => ({
+        familyId: data.family.id, familyIslandId: data.islands[0].id, name: "Synthetic contact", preferredChannel, email, phone
+      }))
+    )
+  );
+  const people = await db.insert(s.participants).values(values).returning();
+  const edition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Contact defaults", year: 2091, kind: "test" });
+  const configs = await db.select().from(s.editionParticipants).where(eq(s.editionParticipants.editionId, edition.id));
+  const channels = new Map(configs.map(config => [config.participantId, config.preferredChannel]));
+  for (const person of people) assert.equal(channels.get(person.id), availableDeliveryChannel(person.preferredChannel, Boolean(person.email), participantPhoneIsValid(person.phone ?? "")));
+}));
+
+test("household moves preserve order and empty impact is complete", async () => fixture(async data => {
+  const empty = await createOwnedIsland(data.admin.id, { familyId: data.family.id, name: "Empty" });
+  const impact = await getIslandDeletionImpact(data.admin.id, empty.id);
+  assert.deepEqual({ ...impact, island: undefined }, { island: undefined, participants: 0, editions: 0, draws: 0, assignments: 0, notifications: 0, opened: 0 });
+  await deleteOwnedIsland(data.admin.id, data.islands[0].id, { strategy: "move", targetIslandId: data.islands[1].id });
+  const moved = await db.select().from(s.participants).where(eq(s.participants.familyIslandId, data.islands[1].id)).orderBy(s.participants.sortOrder);
+  assert.deepEqual(moved.map(person => person.id), [data.people[1].id, data.people[0].id]);
+  assert.deepEqual(moved.map(person => person.sortOrder), [0, 1]);
+}));
