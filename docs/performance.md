@@ -44,3 +44,7 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - Limitador compartido de mutaciones: limpieza periódica e incremento atómico se ejecutan en un viaje. La limpieza excluye la clave que se está incrementando y mantiene su límite de 200 filas; no se relaja el presupuesto.
 - `POST /api/webhooks/kapso`: la actualización condicional y la identificación de eventos ignorados comparten una sentencia SQL; duplicados y eventos atrasados no requieren una segunda consulta ni degradan estados.
 - `POST /api/webhooks/resend`: reutiliza la transición atómica en un viaje, conservando verificación de canal y la supresión permanente de rebotes/quejas.
+
+## Validación de seguridad
+
+Las pruebas verifican JWT ES256 con claves generadas localmente, reutilización de JWKS entre clientes y rechazo de firmas alteradas o tokens caducados. El fallback simétrico y el logout se prueban con respuestas HTTP sintéticas, nunca contra Supabase real.

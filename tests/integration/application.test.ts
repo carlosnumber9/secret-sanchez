@@ -537,7 +537,7 @@ test("logout clears SSR session cookies and the next request requires authentica
     assert.match(String(input), /^https:\/\/project\.example\.invalid\/auth\/v1\/logout/);
     return new Response(null, { status: 204 });
   });
-  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.synthetic`;
+  const token = `${Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.${Buffer.alloc(32).toString("base64url")}`;
   const session = { access_token: token, refresh_token: "synthetic-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: { id: userId, aud: "authenticated", email: "synthetic@example.invalid" } };
   const cookie = `sb-project-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`;
   const writes: Array<{ name: string; value: string; options: { maxAge?: number } }> = [];
@@ -759,7 +759,7 @@ test("logout still clears cookies while identity enrichment remains pending", as
     assert.match(url, /\/auth\/v1\/logout/);
     return new Response(null, { status: 204 });
   });
-  const accessToken = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.synthetic`;
+  const accessToken = `${Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.${Buffer.alloc(32).toString("base64url")}`;
   const session = { access_token: accessToken, refresh_token: "synthetic-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: { id: crypto.randomUUID(), aud: "authenticated" } };
   const cookie = `sb-project-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`;
   const writes: string[] = [];
