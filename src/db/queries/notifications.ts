@@ -111,16 +111,16 @@ export async function listCurrentNotificationLogsForDraw(drawId: string) {
 
 export async function getDrawExposure(drawId: string) {
   return observe("db.notifications.exposure", { drawId }, async () => {
+    const hasAudit = await hasOptionalTable("audit_events");
     const [counts] = await db.select({
       notifications: sql<number>`count(*) filter (where ${notificationLogs.channel} in ('email', 'whatsapp'))::int`,
-      manual: sql<number>`count(*) filter (where ${notificationLogs.channel} = 'manual')::int`,
+      manual: hasAudit ? sql<number | null>`(count(*) filter (where ${notificationLogs.channel} = 'manual')
+        + (select count(*) from ${auditEvents} where ${auditEvents.drawId} = ${drawId}
+          and ${auditEvents.event} = 'assignment.link_copied'))::int` : sql<number | null>`null::int`,
       opened: sql<number>`(select count(*)::int from assignments a where a.draw_id = ${drawId} and a.opened_at is not null)`
     }).from(notificationLogs).innerJoin(assignments, eq(notificationLogs.assignmentId, assignments.id))
       .where(eq(assignments.drawId, drawId));
-    if (!await hasOptionalTable("audit_events")) return { ...counts, manual: null };
-    const [audit] = await db.select({ count: sql<number>`count(*)::int` }).from(auditEvents)
-      .where(and(eq(auditEvents.drawId, drawId), eq(auditEvents.event, "assignment.link_copied")));
-    return { ...counts, manual: counts.manual + audit.count };
+    return counts;
 
   }, undefined, { debug: true });
 }
