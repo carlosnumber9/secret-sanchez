@@ -537,7 +537,7 @@ test("logout clears SSR session cookies and the next request requires authentica
     assert.match(String(input), /^https:\/\/project\.example\.invalid\/auth\/v1\/logout/);
     return new Response(null, { status: 204 });
   });
-  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.synthetic`;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.synthetic`;
   const session = { access_token: token, refresh_token: "synthetic-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: { id: userId, aud: "authenticated", email: "synthetic@example.invalid" } };
   const cookie = `sb-project-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`;
   const writes: Array<{ name: string; value: string; options: { maxAge?: number } }> = [];

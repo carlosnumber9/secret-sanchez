@@ -39,3 +39,4 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `PATCH /api/admin/editions/[id]`: reutiliza la fila recién bloqueada y no escribe ni modifica updatedAt cuando nombre/año no cambian.
 - `GET /api/admin/editions`: proyecta solo identificación y campos visibles del historial; no devuelve configuración de familia, fechas internas ni identidad del creador repetidas en cada fila.
 - `POST /api/admin/notifications/manual`: elimina el JOIN de familia redundante y selecciona solo ciphertext, estado e IDs de auditoría, sin cargar contactos, nombres, receptor ni hash del token. Mantiene autorización y auditoría antes de devolver el enlace.
+- `POST /api/auth/logout`: el enriquecimiento opcional de identidad usa claims verificados en vez de forzar una consulta remota. El cierre de sesión continúa siendo remoto, local al dispositivo y no depende del enriquecimiento; conserva el límite de 750 ms para fallback/renovación.

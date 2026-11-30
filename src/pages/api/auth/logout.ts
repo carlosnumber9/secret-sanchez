@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { logger, setLogActor } from "@/lib/logger";
+import { verifySession } from "@/services/auth/verifySession";
 
 type Logout = (context: Parameters<typeof createSupabaseServerClient>[0]) => Promise<{ error: unknown | null }>;
 
@@ -10,7 +11,7 @@ async function logoutWithIdentity(context: Parameters<Logout>[0]) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
-      identityClient.auth.getUser(),
+      verifySession(identityClient.auth, "GET"),
       new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 750); })
     ]);
     if (result?.data.user && !result.error) setLogActor({ actorType: "authenticated", authUserId: result.data.user.id });
