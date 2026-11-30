@@ -9,12 +9,11 @@ export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function lockOwnedEdition(tx: Transaction, adminId: string, editionId: string) {
   return observe("db.lock.edition", { editionId }, async () => {
-    const [reference] = await tx.select({ familyId: drawEditions.familyId }).from(drawEditions)
-      .where(eq(drawEditions.id, editionId)).limit(1);
+    const [reference] = await tx.select({ family: families }).from(families)
+      .innerJoin(drawEditions, eq(drawEditions.familyId, families.id))
+      .where(and(eq(drawEditions.id, editionId), registeredAdmin(adminId))).for("update", { of: families }).limit(1);
     if (!reference) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
-    const [family] = await tx.select().from(families)
-      .where(and(eq(families.id, reference.familyId), registeredAdmin(adminId))).for("update").limit(1);
-    if (!family) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
+    const { family } = reference;
     const [edition] = await tx.select().from(drawEditions)
       .where(and(eq(drawEditions.id, editionId), eq(drawEditions.familyId, family.id))).for("update").limit(1);
     if (!edition) throw new AppError(404, "EDITION_NOT_FOUND", "No se ha encontrado la edición.");
