@@ -13,6 +13,8 @@ Cada entrega usa `email`, `whatsapp` o `both`, configurado en la edición. `manu
 
 Gmail entrega email mediante SMTP (`smtp.gmail.com:465`, TLS) con `GMAIL_USER` y `GMAIL_APP_PASSWORD`. Nodemailer conecta, autentica y completa el envío antes de responder. El remitente usa la cuenta configurada con nombre visible «Secret Sánchez»; no se necesita dominio propio. Kapso recibe una plantilla aprobada con dos parámetros posicionales: nombre del destinatario y URL de revelación. El proveedor debe configurarse con `KAPSO_API_KEY`, `KAPSO_PHONE_NUMBER_ID`, `KAPSO_TEMPLATE_NAME` y `KAPSO_TEMPLATE_LANGUAGE`.
 
+Los emails de un lote comparten una conexión SMTP, limitada a cuatro mensajes y cerrada al terminar incluso ante errores. El pool desactiva reencolado automático (`maxRequeues=0`) para no repetir resultados inciertos. Los envíos individuales siguen siendo propietarios de su transporte.
+
 El webhook `/api/webhooks/kapso` verifica `X-Webhook-Signature` con HMAC SHA-256 sobre el body crudo. Actualiza `sent`, `delivered`, `read` y `failed` por `provider_message_id`. Los estados son monotónicos: un fallo tardío no degrada `delivered` o `read`, mientras una entrega posterior puede recuperar un fallo.
 
 ## Plantilla de email integrada
@@ -56,11 +58,13 @@ Un rechazo SMTP explícito `4xx` conserva el intento pendiente con una espera de
 
 Las transiciones de estado son condicionales en SQL; eventos duplicados o concurrentes no degradan `delivered` o `read`. Si llega un evento antes de guardar el identificador del proveedor, el endpoint devuelve `503` y `Retry-After` para activar los reintentos de Kapso. Los fallos persistentes deben reconciliarse desde el panel del proveedor. Un JSON firmado inválido devuelve `400`.
 
-El panel y la cobertura consultan el último intento por asignación y canal mediante `DISTINCT ON`, con desempate estable por identificador. Un fallo reciente no se oculta detrás de un envío histórico exitoso. Los contadores de exposición se agregan en SQL y el panel no carga ciphertexts ni hashes para mostrar los estados.
+El panel y la cobertura consultan el último intento por asignación y canal mediante búsquedas indexadas o `DISTINCT ON`, según la consulta, con desempate estable por identificador. Un fallo reciente no se oculta detrás de un envío histórico exitoso. Los contadores de exposición se agregan en SQL y el panel no carga ciphertexts ni hashes para mostrar los estados.
 
 ## Lotes reanudables
 
 Cada petición procesa como máximo cuatro mensajes con concurrencia dos y separación mínima de 550 ms entre inicios. El panel continúa mediante un cursor estable y conserva la clave del lote si falla la conexión; no hay trabajo crítico desligado de la respuesta. Los límites HTTP de WhatsApp y los rechazos SMTP temporales conservan el intento pendiente y el mismo cursor, con espera entre 1 y 60 segundos. El panel hace hasta tres esperas automáticas antes de ofrecer reintento. Los resultados inciertos se muestran separados de los rechazos confirmados. El adapter permite 60 segundos por función; cada transporte tiene timeout de 20 segundos.
+
+La selección y paginación de trabajos se hacen en SQL. Cada continuación transfiere al servidor únicamente los contactos y tokens de su lote y calcula cobertura con agregados, no descargando todas las asignaciones y el historial.
 
 ## Estados de email
 

@@ -52,3 +52,58 @@ Las pruebas verifican JWT ES256 con claves generadas localmente, reutilización 
 La integración usa PostgreSQL temporal en loopback. Comprueba un viaje de negocio para historial, censo, configuración sin reparto, resumen de sorteo y cada impacto destructivo; dos para entregas o configuración con reparto y auditoría ya detectada. También contrasta las inserciones SQL con las combinaciones de la política de contacto, los movimientos ordenados y los permisos. Estos conteos excluyen autenticación y no son mediciones de latencia en Production.
 
 El smoke SSR ejecuta el handler compilado con valores sintéticos: comprueba privacidad/CSP, autorización, fondo estático de administración/login y redirecciones legacy sin consulta de sesión.
+
+Resultado verificado antes de publicar, con Node 22.23.4: 111 pruebas unitarias, 43 de integración, smoke SSR y `npm run build` correctos. El build mantiene avisos sobre Shiki/CSP y el chunk 3D de la revelación pública; no hay errores de tipos. No se han ejecutado mutaciones de Production ni envíos a proveedores reales.
+
+## Línea base medida antes de los cambios
+
+Auditoría del 29 de noviembre de 2026 en Production: 26 personas, cinco unidades y cuatro ediciones `ready`. Siete muestras secuenciales por ruta, desde el inicio de fetch hasta consumir el cuerpo, evitando caché del navegador. Los tiempos incluyen red y servidor, no aíslan SQL ni miden hidratación/LCP. Las redirecciones excluyen la carga del destino y entregas corresponde al caso sin reparto.
+
+| GET | Mediana, ms | Mínimo–máximo, ms |
+| --- | ---: | ---: |
+| `/` | 1058 | 831–1169 |
+| `/familia` | 1333 | 1140–1452 |
+| `/ediciones/[id]` | 1775 | 1577–1842 |
+| `/ediciones/[id]/sorteo` | 1304 | 1197–1504 |
+| `/ediciones/[id]/envios` | 850 | 807–1026 |
+| `/ayuda` | 518 | 434–650 |
+| `/login` | 143 | 138–145 |
+| `/r`, sin token | 143 | 136–163 |
+| `/api/admin/family` | 1211 | 1184–1242 |
+| `/api/admin/editions` | 819 | 639–911 |
+| `/api/admin/editions/[id]` | 1758 | 1570–1888 |
+| `/api/admin/editions/[id]/deliveries` | 1003 | 902–1163 |
+| `/api/admin/participants/[id]/deletion-impact` | 986 | 811–1126 |
+| `/api/admin/islands/[id]/deletion-impact` | 1188 | 999–1233 |
+| `/api/health` | 231 | 225–337 |
+| `/inicio` | 512 | 435–716 |
+| `/sorteo` | 514 | 506–687 |
+| `/envios` | 511 | 431–635 |
+| `/ediciones` | 512 | 435–693 |
+| `/ediciones/nueva` | 456 | 430–719 |
+
+## Comparación estructural
+
+Consultas de negocio por carga, sin contar autorización, limitador ni detección inicial de tablas opcionales:
+
+| Carga | Antes | Después |
+| --- | ---: | ---: |
+| Historial | 2 | 1 |
+| Censo | 3 | 1 |
+| Configuración sin reparto | 6 | 1 |
+| Resumen de sorteo | 4 | 1 |
+| Entregas sin reparto | 2 | 1 |
+| Entregas con reparto | 4 | 2 |
+| Impacto de persona | 2 | 1 |
+| Impacto de unidad | 3 | 1 |
+| Cambio de opción de participante | 6 | 4; 3 si no cambia nada |
+
+## Rutas sin reescritura específica y límites
+
+- Ayuda se beneficia de claims y fondo estático; login evita el 3D y comparte el limitador optimizado, pero verificar la contraseña contra Supabase sigue siendo obligatorio.
+- `GET /api/health` ya ejecuta una única consulta mínima. No se reemplaza por una respuesta cacheada que oculte fallos de base.
+- `POST /api/reveal/resolve` ya proyecta únicamente la preparación con búsqueda por hash indexado. `POST /api/reveal/open` ya combina bloqueo y apertura atómica. Ambos se benefician del limitador común; no se cachean secretos ni se adelanta la apertura.
+- `POST /api/admin/groups` conserva la serialización de la creación inicial. Los dos POST legacy que responden 410 conservan autorización y limitador; no se cambian sus contratos por ahorrar comprobaciones.
+- No se ha rotado la clave de Supabase. Si el proyecto usa HS256, `getClaims` mantiene la validación remota por diseño; para eliminarla se necesita evaluar una migración operativa a claves asimétricas.
+- La región de Supabase, el presupuesto remoto de conexiones y los índices realmente aplicados requieren comprobación operativa; no se infieren del schema local ni se han modificado.
+- Colas persistentes de notificación, paginación de un historial grande y más separación de bundles son trabajos adicionales, no implementados por esta optimización. No se ha medido CPU/INP ni una mejora de latencia después del despliegue; los tiempos iniciales no son una promesa de rendimiento futuro.

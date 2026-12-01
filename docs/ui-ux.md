@@ -82,6 +82,7 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 - Ocultar el editor de reglas y exclusiones; la ayuda explica las reglas predeterminadas sin alterar configuraciones anteriores.
 - Validar viabilidad antes de habilitar el botón.
 - Configurar núcleos, participantes y roles antes del reparto.
+- Participa, Regala, Recibe y canales se actualizan inmediatamente de forma optimista; un rechazo del servidor restaura el valor anterior y muestra el error. Solo se bloquean la persona pendiente y los controles de unidad que dependen de ella, no toda la edición.
 - Solicitar confirmación al generar, revocar o borrar.
 - No mostrar el mapa completo de asignaciones.
 - Tras completar, dirigir al panel de envíos.
@@ -104,6 +105,7 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 ## Componentes y estilos
 
 - Astro para contenido estático y estructura.
+- Administración y login usan el fondo estático sin descargar Three.js, modelo o textura; la revelación conserva la animación diferida y la alternativa estática accesible.
 - React solo para interacción y estado cliente.
 - Tailwind CSS 4 mediante el plugin oficial de Vite para Astro.
 - shadcn/ui con configuración en `components.json` y componentes generados en `src/components/ui`.
