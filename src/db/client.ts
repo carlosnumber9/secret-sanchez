@@ -8,7 +8,7 @@ import { databasePoolSize } from "@/lib/database-pool";
 const env = getEnv();
 const queryClient = postgres(env.databaseUrl, {
   prepare: false,
-  max: databasePoolSize(process.env.DATABASE_POOL_SIZE),
+  max: databasePoolSize(process.env.DATABASE_POOL_SIZE ?? import.meta.env?.DATABASE_POOL_SIZE),
   idle_timeout: 20,
   connect_timeout: 10,
   onnotice: () => logger.debug("db.notice")
