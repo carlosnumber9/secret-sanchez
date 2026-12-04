@@ -63,6 +63,8 @@ Los comandos cargan `.env.<entorno>.local`, `.env.local`, `.env.<entorno>` y `.e
 
 El override de `path-to-regexp` dentro de `@vercel/routing-utils` actualiza la rama 6 a su parche de seguridad 6.3, sin cambiar de major. Revisarlo cuando el adapter retire su versión vulnerable. Los avisos restantes de herramientas se revisan explícitamente; no se resuelven mediante downgrades automáticos del framework.
 
+Los overrides de `cross-spawn`, `glob`, `minimatch` y `tar` fuerzan versiones corregidas en dependencias transitivas de `execa` (usado por Shadcn y Vercel), `@vercel/nft`, `@ts-morph/common` y `@mapbox/node-pre-gyp`. `glob` 14, `minimatch` 11 y `tar` 8 cruzan un major porque sus ramas anteriores no contienen los parches necesarios; son puentes temporales hasta que las dependencias padre publiquen rangos seguros. Revisar y retirar cada override cuando sus padres adopten versiones corregidas, validando antes la compatibilidad de sus APIs.
+
 El guardado familiar compara campos editables con las filas bloqueadas. Solo actualiza diferencias; altas y modificaciones se agrupan en lotes y los cambios de bebé se propagan con una actualización por conjunto a las ediciones sin reparto vigente. Un guardado sin diferencias no cambia timestamps de personas o unidades.
 
 Las migraciones compartidas y las copias reales no están autorizadas durante esta actualización. `npm run db:generate` solo produce SQL para revisión; `db:check` no lo aplica.
