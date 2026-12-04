@@ -201,6 +201,15 @@ Estados y enums principales:
 - Si se modifica schema, actualizar o generar migraciones de forma explicita y explicar el impacto.
 - Si se toca auth, credenciales, cookies o middleware, revisar tambien las rutas relacionadas antes de cerrar.
 
+## Agent Team
+
+- Keep all agent names and agent specifications in English.
+- The main chat remains the orchestrator and owns architecture, scope, risk, acceptance criteria, validation requirements, semantic review, and the logical commit plan.
+- Use the custom agents documented in [docs/agent-workflow.md](docs/agent-workflow.md) for substantial, separable work. Keep delegation to one level; workers do not spawn workers.
+- Pass each worker a clear objective, assigned files or scope, constraints, acceptance criteria, and required checks. Prefer minimal fresh context and set the specified model and reasoning effort explicitly when supported.
+- Agent restrictions are behavioral instructions within the current session permissions, not separate filesystem or execution sandboxes.
+- Never ask workers to read or print `.env` values, access production data, run real migrations, or send real notifications without explicit scope authorization.
+
 ## Decisiones Pendientes
 
 Estas decisiones no estan fijadas en el repo. No asumirlas sin confirmacion o sin que el codigo existente lo deje claro:

@@ -19,6 +19,7 @@ cómo está construido, cómo operarlo y qué decisiones siguen abiertas.
 | [UI y experiencia](./ui-ux.md) | Estructura de pantallas y principios de interacción. |
 | [Desarrollo](./development.md) | Entorno local, comandos, estructura y criterios para cerrar cambios. |
 | [Git y commits](./git-workflow.md) | Flujo de trabajo y formato obligatorio de commits. |
+| [Agent workflow](./agent-workflow.md) | Roles, delegation, validation, and publication workflow for the custom agent team. |
 | [Calidad y pruebas](./testing-and-quality.md) | Estado de validación y estrategia de pruebas prevista. |
 | [Observabilidad](./observability.md) | Contrato de logs, identidad, inventario, investigación y retención en Vercel. |
 | [Rendimiento](./performance.md) | Optimizaciones de peticiones y límites de la validación. |
