@@ -8,7 +8,9 @@ Incluye diagnóstico local del navegador descrito abajo. No incluye OpenTelemetr
 
 ## Formato y correlación
 
-Cada evento ocupa una línea JSON, con `schemaVersion=1`, `timestamp` UTC, `level`, `event`, `message`, `environment` y `actorType`. `deployment` se añade cuando existe `VERCEL_DEPLOYMENT_ID` válido.
+Cada evento ocupa una línea JSON en Vercel y en ejecución de producción o tests, con `schemaVersion=1`, `timestamp` UTC, `level`, `event`, `message`, `environment` y `actorType`. `deployment` se añade cuando existe `VERCEL_DEPLOYMENT_ID` válido.
+
+En desarrollo local (`astro dev` o `NODE_ENV=development`, sin indicadores `VERCEL` ni `VERCEL_ENV`) se imprime JSON multilínea con indentación de dos espacios. Esta presentación depende del modo de ejecución, no de `APP_ENV`: también funciona al investigar localmente trazas etiquetadas como `production`. Se conservan el filtrado de datos privados, los niveles, la correlación y el límite de 8 KiB por evento, aplicado al texto ya formateado.
 
 Las peticiones incluyen `requestId`, `route` y `method`. `requestId` se genera en servidor y se devuelve en `X-Request-Id`, incluso en rechazos y errores. No es el identificador nativo de petición de Vercel. Se registra el patrón de ruta del router, sin valores de parámetros, query strings, fragmentos ni URLs completas.
 

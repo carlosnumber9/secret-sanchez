@@ -2,6 +2,39 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { logger, type LogFields } from "../src/lib/logger";
 
+for (const scenario of [
+  { name: "local development", nodeEnv: "development", appEnv: "development", vercel: "", vercelEnv: "", pretty: true },
+  { name: "local development with production app context", nodeEnv: "development", appEnv: "production", vercel: "", vercelEnv: "", pretty: true },
+  { name: "production runtime", nodeEnv: "production", appEnv: "production", vercel: "", vercelEnv: "", pretty: false },
+  { name: "test runtime", nodeEnv: "test", appEnv: "test", vercel: "", vercelEnv: "", pretty: false },
+  { name: "Vercel development", nodeEnv: "development", appEnv: "development", vercel: "1", vercelEnv: "development", pretty: false },
+  { name: "Vercel preview", nodeEnv: "development", appEnv: "development", vercel: "", vercelEnv: "preview", pretty: false },
+  { name: "Vercel production", nodeEnv: "production", appEnv: "production", vercel: "1", vercelEnv: "production", pretty: false }
+]) {
+  test(`logs use the expected JSON format in ${scenario.name}`, (t) => {
+    const values = {
+      NODE_ENV: scenario.nodeEnv, APP_ENV: scenario.appEnv, VERCEL: scenario.vercel,
+      VERCEL_ENV: scenario.vercelEnv, LOG_LEVEL: "info"
+    };
+    const previous = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]));
+    const capture = t.mock.method(console, "log", () => undefined);
+    try {
+      Object.assign(process.env, values);
+      logger.info("notification.job", { result: "rejected", reason: "provider_rejected" });
+      const output = String(capture.mock.calls[0].arguments[0]);
+      assert.equal(output.includes("\n"), scenario.pretty);
+      if (scenario.pretty) assert.match(output, /\n  "schemaVersion": 1/);
+      assert.equal(JSON.parse(output).result, "rejected");
+      assert.ok(Buffer.byteLength(output) <= 8192);
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+}
+
 test("error logs include sanitized cause diagnostics", () => {
   const credential = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
   const cause = Object.assign(

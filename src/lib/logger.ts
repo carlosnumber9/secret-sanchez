@@ -127,8 +127,11 @@ function write(level: Level, event: LogEvent, fields: LogFields, diagnostic?: Re
       operationId: context?.operationId, parentOperationId: context?.parentOperationId, operation: context?.operation,
       ...cleanActor(context?.actor ?? { actorType: "system", identityReason: "no_context" }), ...diagnostic
     };
-    let line = JSON.stringify(payload);
-    if (Buffer.byteLength(line) > 8192) line = JSON.stringify({ ...payload, errorChain: undefined, changedFields: undefined, truncated: true });
+    const localDevelopment = (import.meta.env?.DEV === true || process.env.NODE_ENV === "development")
+      && !(process.env.VERCEL || import.meta.env?.VERCEL || process.env.VERCEL_ENV || import.meta.env?.VERCEL_ENV);
+    const indentation = localDevelopment ? 2 : undefined;
+    let line = JSON.stringify(payload, null, indentation);
+    if (Buffer.byteLength(line) > 8192) line = JSON.stringify({ ...payload, errorChain: undefined, changedFields: undefined, truncated: true }, null, indentation);
     if (Buffer.byteLength(line) > 8192) return;
     if (level === "error") console.error(line);
     else if (level === "warn") console.warn(line);
