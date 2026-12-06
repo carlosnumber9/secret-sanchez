@@ -32,6 +32,8 @@ Sorteo y Envíos viven dentro de la edición elegida explícitamente.
 
 Un botón circular «?» en la barra superior abre `/ayuda`, una guía breve protegida para administradores que explica Familia, Ediciones, Reparto, Envíos y las reglas automáticas.
 
+La barra superior muestra a la derecha el nombre del administrador conectado (`admin_users.name`) y un punto verde de sesión activa, con texto equivalente para lectores de pantalla. En móvil se mantiene junto a la marca, por encima de los enlaces. Los nombres largos se truncan visualmente y se pueden consultar completos en el tooltip. Este indicador refleja la sesión validada al cargar la página, no una comprobación continua.
+
 La revelación utiliza un layout público separado y no muestra navegación administrativa.
 
 Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «Para cualquier consulta, puedes contactar con Carlos Pinedo Sánchez.». En administración, el cierre de sesión se muestra justo encima como un icono sin borde ni fondo, con foco visible y tooltip «Cerrar sesión». No aparece en el navbar ni en las páginas públicas.

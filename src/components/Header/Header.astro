@@ -6,6 +6,7 @@ const links = [
   { href: "/familia", label: "Familia", active: (pathname: string) => pathname === "/familia" }
 ];
 const current = Astro.url.pathname;
+const admin = Astro.locals.admin;
 ---
 
 <header class="header">
@@ -40,5 +41,14 @@ const current = Astro.url.pathname;
         </svg>
       </a>
     </nav>
+    {
+      admin && (
+        <div class="header__session" title={`${admin.name} · Sesión activa`}>
+          <span class="header__session-name">{admin.name}</span>
+          <span class="header__session-dot" aria-hidden="true" />
+          <span class="header__session-label">Sesión activa</span>
+        </div>
+      )
+    }
   </div>
 </header>
