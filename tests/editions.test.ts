@@ -33,7 +33,7 @@ test("edition lifecycle states have clear Spanish labels", () => {
   assert.deepEqual(editionStatuses, ["ready", "drawn", "sent", "archived"]);
   assert.deepEqual(
     editionStatuses.map(getEditionStatusLabel),
-    ["En preparación", "Reparto generado", "Enviada", "Archivada"]
+    ["En preparación", "Reparto generado", "Correos enviados", "Archivada"]
   );
 });
 
