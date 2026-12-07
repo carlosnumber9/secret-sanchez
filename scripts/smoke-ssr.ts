@@ -38,6 +38,7 @@ for (const pathname of ["/login", "/r"]) {
   assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
   assert.match(response.headers.get("Content-Security-Policy")!, /frame-ancestors 'none'/);
   const html = await response.text();
+  if (pathname === "/login") assert.doesNotMatch(html, /Simular regalo adulto|Simular regalo para bebé/);
   if (pathname === "/login") assert.match(html, /data-animated="false"/);
   const meta = [...html.matchAll(/<meta\b[^>]+>/gi)].map(([tag]) => tag).find((tag) => /http-equiv="content-security-policy"/i.test(tag));
   const csp = response.headers.get("Content-Security-Policy") || (meta && /content="([^"]+)"/.exec(meta)?.[1]);
@@ -58,6 +59,13 @@ for (const pathname of ["/inicio", "/sorteo", "/envios", "/ediciones", "/edicion
 const protectedPage = await request("/");
 assert.equal(protectedPage.status, 302);
 assert.match(protectedPage.headers.get("location")!, /^\/login/);
+for (const pathname of ["/simulacion/adulto", "/simulacion/bebe"]) {
+  const redirected = await request(pathname);
+  assert.equal(redirected.status, 302);
+  const loginUrl = new URL(redirected.headers.get("location")!, "https://app.example.invalid");
+  assert.equal(loginUrl.pathname, "/login");
+  assert.equal(loginUrl.searchParams.get("next"), pathname);
+}
 const unauthorized = await request("/api/admin/editions", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": "127.0.0.22" }, body: "{}" });
 assert.equal(unauthorized.status, 401);
 // Astro's built-in form-origin check precedes application middleware.
@@ -106,9 +114,26 @@ try {
     assert.equal(authorized.status, 200);
     const html = await authorized.text();
     if (pathname === "/" || pathname === "/familia") assert.match(html, /data-animated="false"/);
+    if (pathname === "/") {
+      assert.match(html, /Simular regalo adulto/);
+      assert.match(html, /Simular regalo para bebé/);
+    }
     const completed = events.find((event) => event.event === "request.completed" && event.requestId === authorized.headers.get("X-Request-Id"));
     assert.equal(completed?.adminId, admin.id);
     assert.equal(completed?.authUserId, authUserId);
+  }
+  for (const [pathname, emptyMessage] of [
+    ["/simulacion/adulto", "Se necesitan al menos dos participantes adultos"],
+    ["/simulacion/bebe", "Se necesitan participantes adultos y al menos un bebé"]
+  ] as const) {
+    const authorized = await request(pathname, { headers: { Cookie: cookie } });
+    assert.equal(authorized.status, 200);
+    assert.match(authorized.headers.get("Cache-Control")!, /no-store/);
+    const html = await authorized.text();
+    assert.match(html, /Esto es una simulación y no corresponde al sorteo real\./);
+    assert.match(html, /Volver al inicio/);
+    assert.match(html, new RegExp(emptyMessage));
+    assert.doesNotMatch(html, /<header|<footer|Simular regalo adulto|Simular regalo para bebé/);
   }
   verifiedUserId = crypto.randomUUID();
   const forbidden = await request("/api/admin/editions", { headers: { Cookie: cookieFor(verifiedUserId) } });
@@ -116,6 +141,10 @@ try {
   const denied = events.find((event) => event.event === "auth.access_denied" && event.requestId === forbidden.headers.get("X-Request-Id"));
   assert.equal(denied?.authUserId, verifiedUserId);
   assert.equal(denied?.adminId, undefined);
+  for (const pathname of ["/simulacion/adulto", "/simulacion/bebe"]) {
+    const forbiddenPage = await request(pathname, { headers: { Cookie: cookieFor(verifiedUserId) } });
+    assert.equal(forbiddenPage.status, 403);
+  }
 } finally {
   globalThis.fetch = originalFetch;
   await db.delete(adminUsers).where(eq(adminUsers.id, admin.id));

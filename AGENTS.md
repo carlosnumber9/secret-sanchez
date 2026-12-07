@@ -108,6 +108,7 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 - `/ediciones/[id]`: roles, reglas, exclusiones e intentos.
 - `/ediciones/[id]/sorteo` y `/ediciones/[id]/envios`: reparto y mensajes por edición.
 - `/r#token`: revelacion publica sin login.
+- `/simulacion/adulto` y `/simulacion/bebe`: simulaciones protegidas para administradores, seleccionadas al azar desde el censo y sin modificar ni consultar repartos reales.
 - `/api/auth/login`: API para iniciar sesion por contraseña.
 - `/api/admin/editions/[id]/draws/generate`: generación protegida por edición.
 - `DELETE /api/admin/editions/[id]`: borrado permanente de cualquier edición, con confirmación explícita y cascadas existentes; conserva censo, otras ediciones y auditoría e invalida sus enlaces.
@@ -120,7 +121,7 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 
 - El login usa email y contraseña de Supabase.
 - La autorización busca primero `admin_users.auth_user_id` y solo usa email para enlazar filas legacy sin UUID.
-- `src/middleware.ts` protege `/`, `/ediciones/*`, `/inicio`, `/familia`, `/sorteo`, `/envios` y APIs bajo `/api/admin`.
+- `src/middleware.ts` protege `/`, `/ediciones/*`, `/simulacion/*`, `/inicio`, `/familia`, `/sorteo`, `/envios` y APIs bajo `/api/admin`.
 - Las paginas protegidas redirigen a `/login?next=...` cuando no hay admin.
 - Las APIs protegidas responden `401` cuando no hay sesión y `403` cuando la cuenta no está autorizada como admin.
 - La sesion de Supabase se crea en servidor mediante `src/pages/api/auth/login.ts`.

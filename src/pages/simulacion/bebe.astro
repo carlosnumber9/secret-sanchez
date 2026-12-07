@@ -1,0 +1,15 @@
+---
+import SimulationNotice from "@/components/SimulationNotice.astro";
+import SimulationReveal from "@/components/react/RevealGift/SimulationReveal";
+import PublicRevealLayout from "@/layouts/PublicRevealLayout.astro";
+import { loadSimulation } from "@/services/draw/simulation";
+
+const result = await loadSimulation(Astro.locals.admin.id, "baby");
+Astro.response.status = result.status;
+Astro.response.headers.set("Cache-Control", "private, no-store");
+---
+
+<PublicRevealLayout title="Simulación bebé" simulation>
+  <SimulationReveal client:load pair={result.pair} error={result.error} />
+  <SimulationNotice />
+</PublicRevealLayout>

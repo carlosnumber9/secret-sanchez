@@ -4,9 +4,10 @@ import "./Footer.css";
 
 interface Props {
   showLogout?: boolean;
+  showSimulationLinks?: boolean;
 }
 
-const { showLogout = false } = Astro.props;
+const { showLogout = false, showSimulationLinks = false } = Astro.props;
 ---
 
 {showLogout && <div class="footer-session page-shell">
@@ -18,6 +19,10 @@ const { showLogout = false } = Astro.props;
 </div>}
 <footer class="footer dark">
   <div class="page-shell">
+    {showSimulationLinks && <nav class="footer__simulation-links" aria-label="Simulaciones de revelación">
+      <a href="/simulacion/adulto">Simular regalo adulto</a>
+      <a href="/simulacion/bebe">Simular regalo para bebé</a>
+    </nav>}
     <p>Para cualquier consulta, puedes contactar con Carlos Pinedo Sánchez.</p>
   </div>
 </footer>

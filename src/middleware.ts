@@ -6,7 +6,7 @@ import { AuthCheckError, requireAdmin } from "@/lib/supabase/auth";
 import { legacyPageRedirect } from "@/lib/legacy-redirect";
 
 const protectedPagePaths = new Set(["/", "/inicio", "/familia", "/sorteo", "/envios", "/ayuda"]);
-const protectedPagePrefixes = ["/ediciones"];
+const protectedPagePrefixes = ["/ediciones", "/simulacion"];
 const protectedApiPrefixes = ["/api/admin"];
 
 function isProtectedPath(pathname: string) {

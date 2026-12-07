@@ -16,6 +16,7 @@ cómo está construido, cómo operarlo y qué decisiones siguen abiertas.
 | [Motor de sorteo](./draw-engine.md) | Reglas, algoritmo, persistencia e invariantes. |
 | [Notificaciones](./notifications.md) | Email, WhatsApp, copia de respaldo y seguimiento. |
 | [API y rutas](./api-and-routes.md) | Páginas, endpoints y contratos actuales. |
+| [Simulación de revelación](./reveal-simulation.md) | Simulaciones administrativas separadas del sorteo y la revelación reales. |
 | [UI y experiencia](./ui-ux.md) | Estructura de pantallas y principios de interacción. |
 | [Desarrollo](./development.md) | Entorno local, comandos, estructura y criterios para cerrar cambios. |
 | [Git y commits](./git-workflow.md) | Flujo de trabajo y formato obligatorio de commits. |

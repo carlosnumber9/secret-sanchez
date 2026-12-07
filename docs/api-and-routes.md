@@ -11,6 +11,7 @@
 | `/ediciones/[id]/sorteo` | Administrador | Generación del intento vigente. |
 | `/ediciones/[id]/envios` | Administrador | Entregas del intento vigente. |
 | `/r#token` | Público con token | Revelación de un token vigente. |
+| `/simulacion/adulto`, `/simulacion/bebe` | Administrador | Previsualización local con participantes del censo; no usa el sorteo real. |
 
 `/inicio`, `/ediciones`, `/sorteo` y `/envios` redirigen a `/`. Los dos últimos evitan elegir implícitamente un sorteo.
 
