@@ -4,8 +4,7 @@
 
 Desarrollo y Preview requieren un proyecto Supabase distinto de Production. La app valida que Auth y DATABASE_URL apuntan al mismo proyecto no productivo y que APP_URL tiene otro origen. La configuración histórica compartida se rechaza; no se han provisionado proyectos ni modificado archivos de entorno reales en esta actualización. Las pruebas de integración usan PostgreSQL local y Auth sintético, sin fallback de datos en la app.
 
-El runtime requerido es Node.js 22.23.4 o un parche posterior de la rama 22, alineado entre `.nvmrc`, `package.json` y Vercel. Node.js 20 no es compatible
-con el transporte WebSocket nativo que usa actualmente Supabase.
+`.nvmrc` y `package.json` declaran Node.js 22.23.4, pero el runtime Vercel observado y la validación local actual usan Node 24.x/24.22.3. Esta discrepancia está pendiente de alinear; no asumir que la versión declarada coincide con Production. Node.js 20 no es compatible con el transporte WebSocket nativo que usa actualmente Supabase.
 
 ```bash
 nvm use
@@ -67,7 +66,7 @@ Los overrides de `cross-spawn`, `glob`, `minimatch` y `tar` fuerzan versiones co
 
 El guardado familiar compara campos editables con las filas bloqueadas. Solo actualiza diferencias; altas y modificaciones se agrupan en lotes y los cambios de bebé se propagan con una actualización por conjunto a las ediciones sin reparto vigente. Un guardado sin diferencias no cambia timestamps de personas o unidades.
 
-Las migraciones compartidas y las copias reales no están autorizadas durante esta actualización. `npm run db:generate` solo produce SQL para revisión; `db:check` no lo aplica.
+`npm run db:generate` solo produce SQL para revisión; `db:check` no lo aplica. Las migraciones reales requieren autorización explícita y separada para cada operación; la migración de Production del 7 de diciembre de 2026 está documentada en [release y recuperación](./release-recovery.md).
 
 ## Configuración de aislamiento
 

@@ -13,7 +13,7 @@ La identidad del proyecto está versionada en `vercel.project.json` (identificad
 
 El proyecto anterior sin sufijo queda fuera de la topología y puede retirarse desde Vercel una vez revisada cualquier configuración remota que se desee conservar. El repositorio y el icono de los correos ya no dependen de su dominio. Borrarlo no migra sus variables al proyecto conservado: Gmail requiere `GMAIL_USER` y `GMAIL_APP_PASSWORD` en este último y un nuevo despliegue tras configurarlas. Consultar siempre los logs del proyecto `secret-sanchez-2amj`.
 
-En Production, `APP_URL` debe coincidir con el dominio canónico; en desarrollo y Preview, `PRODUCTION_APP_URL` debe referenciarlo y `APP_URL` debe conservar un origen independiente. Si hay callbacks o URLs permitidas en Supabase, Gmail/Resend o Kapso, revisar también su configuración externa: no se actualiza al editar este repositorio. Los cambios que requieren tablas opcionales detectan su ausencia; sus funcionalidades distribuidas quedan pendientes de migración.
+En Production, `APP_URL` debe coincidir con el dominio canónico; en desarrollo y Preview, `PRODUCTION_APP_URL` debe referenciarlo y `APP_URL` debe conservar un origen independiente. Si hay callbacks o URLs permitidas en Supabase, Gmail/Resend o Kapso, revisar también su configuración externa: no se actualiza al editar este repositorio. Production tiene aplicadas las migraciones `0008`–`0012`; otros entornos pueden requerir su aplicación autorizada para habilitar funciones respaldadas por tablas opcionales.
 
 ## Entornos
 
@@ -21,7 +21,7 @@ La configuración histórica compartía Supabase. El código exige ahora proyect
 
 ## Configuración de Vercel
 
-1. Mantener Astro como preset, Node.js 22.23.4 o un parche posterior de la rama 22, `npm ci` y `npm run build`.
+1. El runtime de Production observado es Node.js 24.x. `.nvmrc` y `package.json` aún declaran 22.23.4; alinear ambas declaraciones con el runtime queda pendiente. Mantener Astro como preset, `npm ci` y `npm run build`.
 2. Configurar proyectos Supabase, credenciales y claves de cifrado independientes para Production y Preview. En Preview añadir referencias no secretas `PRODUCTION_SUPABASE_URL` y `PRODUCTION_APP_URL`.
 3. Definir `APP_URL` como origen canónico de cada entorno; Production conserva su dominio y Preview debe tener uno distinto.
 4. Mantener habilitado Email/Password y deshabilitar `Allow new users to sign up` en Supabase Auth.
@@ -97,17 +97,17 @@ Referencias: [SMTP de Gmail](https://developers.google.com/workspace/gmail/imap/
 
 El código está integrado, pero la operación requiere una plantilla aprobada con nombre y URL como parámetros del cuerpo, las variables `KAPSO_*` y un webhook de teléfono registrado contra `/api/webhooks/kapso` para `whatsapp.message.sent`, `delivered`, `read` y `failed`. En Preview, las ediciones usan siempre `KAPSO_TEST_RECIPIENT_PHONE`; Production usa teléfonos guardados en el snapshot del sorteo.
 
-## Migración de ediciones
+## Migración histórica de creación de ediciones
 
-Antes de aplicar `0003_editions.sql`:
+La guía siguiente describe la migración histórica `0003_editions.sql`; no es un procedimiento pendiente ni debe repetirse en la base actual:
 
 1. Crear un backup verificable de Supabase.
 2. Contar familias, núcleos, participantes, sorteos, asignaciones y logs.
-3. Revisar que cada grupo actual se convertirá en una familia y edición definitiva.
+3. Revisar la conversión de datos según el diseño histórico de aquella migración.
 4. Ejecutar la migración una sola vez mediante `npm run db:migrate`.
 5. Repetir conteos y abrir un enlace existente controlado.
 
-No probar esta migración contra la conexión compartida sin backup y autorización explícita.
+La migración `0012_great_giant_girl.sql` retiró de `draw_editions` los campos `kind` y `year`, el enum asociado y el índice único por año. Se aplicó en Production el 7 de diciembre de 2026 y conservó las ediciones y los sorteos existentes. El procedimiento, las verificaciones y los límites de rollback están en [release y recuperación](./release-recovery.md).
 
 ## Migración de bebés y unidades
 
@@ -131,7 +131,7 @@ La conservación depende del plan de Vercel. No se ha configurado archivo extern
 
 ## Backups y recuperación
 
-Procedimiento y evidencia sintética en [release y recuperación](./release-recovery.md). Ninguna restauración ni exportación real se ha ejecutado en esta actualización.
+Procedimiento y evidencia sintética y de la operación autorizada de Production en [release y recuperación](./release-recovery.md). El backup operativo no incluye Auth, Storage ni configuración de proveedores.
 
 Antes del uso familiar real debe verificarse:
 
@@ -179,11 +179,11 @@ repetir mediante el flujo transaccional.
 
 ## Alcance de esta actualización
 
-Durante la actualización de mantenimiento anterior, por instrucción del propietario: solo código, sin copias de datos reales ni migraciones en Supabase compartido. La consolidación posterior tuvo autorización independiente y no aplicó migraciones. Los SQL `0008`–`0011` se han verificado en PostgreSQL local con fixtures; no se ha certificado su aplicación remota. Sin las tablas opcionales, los límites son locales a la instancia y la auditoría persistente no está activa. No considerar completa una release operativa hasta resolver estas dependencias y verificar proveedores con destinatarios seguros.
+La actualización de mantenimiento anterior fue solo código y no aplicó migraciones. Después, una operación con autorización independiente aplicó `0008`–`0012` a Production tras backup cifrado, restauración local exacta y ensayo de la secuencia completa. El resultado y sus límites se documentan en [release y recuperación](./release-recovery.md#evidencia-operativa-de-production--7-de-diciembre-de-2026). No se enviaron mensajes ni se cambiaron cuentas de Auth, secretos remotos, contactos o sorteos. La separación de proyectos de desarrollo/Preview y la verificación operativa de proveedores siguen pendientes.
 
 ## Cambio de topología pendiente
 
-Provisionar proyectos vacíos para desarrollo y Preview, aplicar el schema revisado exclusivamente en esos proyectos autorizados y crear identidades/datos ficticios. No clonar el censo ni los usuarios de Production. Configurar las referencias públicas de Production permite que las guardas rechacen errores de destino; no facilita sus claves privadas a Preview. Los builds no ejecutan migraciones. Los envíos no productivos solo admiten ediciones de prueba con destinatarios explícitos de prueba. Mientras falte configuración, local/Preview fallan de forma cerrada antes de abrir la conexión de la app.
+Provisionar proyectos vacíos para desarrollo y Preview, aplicar el schema revisado exclusivamente en esos proyectos autorizados y crear identidades/datos ficticios. No clonar el censo ni los usuarios de Production. Configurar las referencias públicas de Production permite que las guardas rechacen errores de destino; no facilita sus claves privadas a Preview. Los builds no ejecutan migraciones. Todas las ediciones no productivas redirigen email y WhatsApp a sus destinatarios seguros configurados; si falta el destinatario del canal usado, el envío falla de forma cerrada.
 
 ## Consolidación de la familia compartida
 

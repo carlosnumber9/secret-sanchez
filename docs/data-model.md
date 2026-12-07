@@ -62,12 +62,12 @@ Intentos automáticos de email o WhatsApp. La copia de respaldo no crea un log d
 
 - Revocar un reparto conserva intento, snapshots, asignaciones y logs, pero sus tokens dejan de resolver.
 - Borrar una edición elimina permanentemente `draw_editions` y, mediante las cascadas existentes, `edition_participants`, `edition_island_configs`, `draw_rules`, `exclusion_rules`, todos sus `draws`, `draw_participants`, `draw_islands`, `assignments` y `notification_logs`. Los enlaces dejan de resolver; la familia, sus núcleos, participantes, otras ediciones y la auditoría existente se conservan.
-
-La migración `0012` elimina únicamente `draw_editions.year`, `draw_editions.kind`, el enum `edition_kind` y el índice único asociado; conserva todas las ediciones, sorteos, snapshots, tokens, logs y fechas técnicas. No renombra ni reclasifica ediciones existentes. El índice de historial se reconstruye por `family_id, created_at DESC, id DESC`. Aplicarla requiere el procedimiento operativo de respaldo y reconciliación del journal; no ejecutar `db:push` ni editar migraciones históricas.
 - Borrar una persona elimina íntegramente todos los intentos en los que aparece.
 - Borrar un núcleo permite mover sus integrantes o borrarlos aplicando la misma cascada.
 - Los números de intento no se renumeran.
 - Las APIs públicas solo resuelven tokens de intentos no revocados.
+
+La migración `0012` elimina únicamente `draw_editions.year`, `draw_editions.kind`, el enum `edition_kind` y el índice único asociado; conserva todas las ediciones, sorteos, snapshots, tokens, logs y fechas técnicas. No renombra ni reclasifica ediciones existentes. El índice de historial se reconstruye por `family_id, created_at DESC, id DESC`. Se aplicó en Production el 7 de diciembre de 2026 tras backup cifrado, restauración local verificada y ensayo de la secuencia completa. No ejecutar `db:push` ni editar migraciones históricas.
 
 ## Migraciones
 
@@ -81,4 +81,4 @@ El registro interno `ATTEMPT_COUNTER` en `draw_rules` conserva `config.lastUsed`
 
 `request_rate_limits` contiene HMAC de dirección/categoría, ventana, intentos y caducidad; no direcciones en claro. `audit_events` contiene eventos e identificadores que sobreviven al borrado de los datos de aplicación, sin contactos, secretos ni texto libre. Ambas habilitan RLS y revocan grants públicos en sus migraciones. La app detecta su ausencia y declara la limitación; no las crea automáticamente.
 
-Los SQL `0008` a `0011` quedan pendientes en el servicio compartido durante esta actualización. Generar una migración y probarla con fixtures no acredita su aplicación real. No se altera ni se reescribe el historial SQL anterior.
+Las migraciones `0008` a `0012` están aplicadas en Production. Esta operación no reescribió migraciones históricas; las migraciones futuras siguen requiriendo destino explícito, autorización y backup verificado.

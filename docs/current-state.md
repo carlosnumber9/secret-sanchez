@@ -1,10 +1,10 @@
 # Estado actual
 
-Última revisión documental: **29 de noviembre de 2026**.
+Última revisión documental: **7 de diciembre de 2026**.
 
 ## Implementado en código
 
-- Astro 7 SSR, React Islands y Node 22.23.4; dependencias acotadas y lockfile reproducible.
+- Astro 7 SSR y React Islands. El despliegue actual usa Node 24.x y la validación local Node 24.22.3; `.nvmrc` y `package.json` aún declaran Node 22.23.4, por lo que queda pendiente alinear la versión declarada.
 - Login y logout de Supabase SSR; autorización por UUID y registro en `admin_users`. Una única familia y sus ediciones son comunes a todos los administradores; el creador histórico no restringe el acceso.
 - Historial de ediciones en `/`, censo permanente en `/familia` y configuración, reparto y envíos por edición.
 - Borrado permanente de cualquier edición desde la papelera de su tarjeta, con confirmación y actualización del listado sin recarga. Elimina configuración e histórico e invalida enlaces, conservando censo, otras ediciones y auditoría; explicado también en `/ayuda`.
@@ -18,28 +18,42 @@
 - Email mediante Gmail SMTP con contraseña de aplicación, TLS, plantilla de marca y límite total de 20 segundos; no requiere dominio propio.
 - Webhooks firmados de Kapso y compatibilidad con callbacks históricos de Resend; transiciones atómicas. Gmail confirma aceptación SMTP, no entrega al buzón.
 - Cabeceras privadas, CSP de producción, comprobación de origen y límites HTTP.
-- Guardas de aislamiento por entorno y destinatarios seguros fuera de Production; provisionamiento externo pendiente.
+- Guardas de aislamiento por entorno y destinatarios seguros fuera de Production; la separación de proyectos externos para desarrollo y Preview sigue pendiente.
 - Fondo WebGL diferido, alternativa SVG y consultas específicas por pantalla.
-- Smoke SSR y simulacro de restauración sintética; ver [evidencia de actualización](./maintenance-2026-11.md).
+- Smoke SSR y simulacro de restauración sintética; evidencia local y operativa en [release y recuperación](./release-recovery.md).
 - CI con Node 22, PostgreSQL 17 efímero, unitarias, integración, build, comprobación de schema y auditoría de dependencias.
 
-## Preparado, pendiente de activación
+## Estado de migraciones de Production
 
-Los SQL se versionan y se prueban únicamente en PostgreSQL local con datos sintéticos. La actualización de mantenimiento anterior no aplicó migraciones ni creó copias de datos reales. La consolidación de familias autorizada posteriormente es una operación de datos independiente, con copia cifrada y restauración verificada; no aplica estos SQL pendientes.
+El 7 de diciembre de 2026 se aplicaron en Production las migraciones `0008`–`0012` después de crear un backup cifrado y verificar una restauración local exacta. La restauración y el ensayo de las cinco migraciones se realizaron sobre una copia aislada; la conexión de trabajo local se limitó a la base sintética. La autorización para esta operación fue independiente de la actualización de mantenimiento anterior.
 
 - `0008`: RLS y revocación de acceso público a tablas de aplicación.
 - `0009`: índices administrativos.
-- `0010`: límites compartidos entre funciones. Sin tabla se usa memoria por instancia, sin garantía global.
-- `0011`: auditoría persistente. Sin tabla se emite aviso técnico y las copias históricas se muestran desconocidas.
-- La documentación anterior registró `0005` y `0006` como aplicadas. Eso no prueba el estado actual del entorno; `0007` normaliza estados legacy. El operador debe reconciliar el journal antes de cualquier migración futura.
-- Prueba real autorizada de Gmail tras desplegar y configurar `GMAIL_USER` y `GMAIL_APP_PASSWORD`; no se han consultado credenciales remotas ni enviado correos reales en esta actualización.
-- Credenciales, plantilla aprobada y webhook de Kapso.
+- `0010`: límites compartidos entre funciones.
+- `0011`: auditoría persistente.
+- `0012`: retirada de tipo y año de las ediciones, sin borrar ni reclasificar ediciones o sorteos.
+
+La comparación posterior confirmó que las 14 tablas públicas preexistentes conservaron sus valores salvo la retirada de `draw_editions.kind` y `draw_editions.year`. Se preservaron las tres ediciones existentes (dos `ready`, una `sent`), sus nombres, sorteos, tokens, logs y contactos. Las tablas operativas nuevas estaban vacías al confirmar. Se comprobó el journal de trece entradas y que `anon`/`authenticated` no tienen grants de aplicación.
+
+El backup cifrado contiene los esquemas `public` y `drizzle`; fue restaurado y comparado localmente antes de la operación. No es un backup de Auth, Storage ni de configuración de proveedores. La copia permanece bajo custodia privada en `.recovery`; no documentar rutas privadas, claves ni datos de recuperación aquí.
+
+## Comprobaciones operativas realizadas
+
+- El despliegue staged `6eddd2610d66ec68559b1c7ce8f69725c8f164de` quedó en estado `READY` antes de la migración. Tras aplicarla se promovió el despliegue y se reanudó el dominio canónico.
+- Health y página de login respondieron `200`; la API administrativa sin sesión respondió `401`; `/` redirigió a login con `302`.
+- No se inició sesión con credenciales, no se abrió una revelación, ni se enviaron notificaciones.
+- No se modificaron secretos remotos, cuentas de Auth ni contactos; tampoco se regeneraron, revocaron o borraron sorteos.
+
+## Pendiente de activación/verificación
+
+- Validación de proveedores con destinatarios autorizados. No se envió ningún mensaje durante la migración o promoción.
+- Credenciales, plantilla aprobada y webhook de Kapso, si se habilita el canal.
 - Confirmar los destinatarios seguros de cada entorno no productivo antes de usarlo para validar entregas.
 
 ## Límites y decisiones pendientes
 
-- No se han modificado variables remotas ni verificado el despliegue automático que pueda disparar Git.
-- Las pruebas aisladas no prueban la configuración real de Auth, dominio de email o plantilla de WhatsApp.
+- No se modificaron variables remotas en esta operación; se verificaron las respuestas HTTP indicadas tras la promoción.
+- Las comprobaciones HTTP no validan login con credenciales ni prueban la configuración de Auth, email o plantilla de WhatsApp.
 - Un envío aceptado puede rebotar después; el panel refleja el fallo y el estado `sent` conserva el hito histórico.
 - El organizador puede obtener cualquier enlace autorizado. Revocar no borra información ya vista.
 - Falta acordar retención de auditoría y expiración de enlaces. Todos los administradores autorizados tienen los mismos permisos sobre los datos compartidos.
@@ -49,7 +63,7 @@ Los SQL se versionan y se prueban únicamente en PostgreSQL local con datos sint
 
 Implementados contexto por petición, identidad verificada, operaciones/etapas y diagnóstico seguro con logs JSON.
 Inventario y límites en [observabilidad](./observability.md). Sin telemetría de navegador ni histórico externo.
-La comprobación manual en Vercel Preview continúa pendiente; esta actualización no certifica la configuración remota.
+La comprobación manual en Vercel Preview y el aislamiento de su proyecto continúan pendientes.
 
 ## Familia compartida (23 de noviembre de 2026)
 
