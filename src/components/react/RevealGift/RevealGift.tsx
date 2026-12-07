@@ -1,12 +1,11 @@
 import { browserDebug } from "@/lib/browser-debug";
 import { useBrowserDebug } from "@/lib/use-browser-debug";
 import { Button } from "@/components/ui/button";
-import { Gift } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestReveal, RevealRequestError, type RevealPreparation } from "@/lib/reveal-client";
 import { revealMemory } from "@/lib/reveal-memory";
 import { createRevealRequests } from "@/lib/reveal-requests";
-import "./RevealGift.css";
+import RevealPresentation from "./RevealPresentation";
 
 type RevealState =
   | { status: "loading" }
@@ -93,19 +92,14 @@ export default function RevealGift() {
     <p role="alert">{state.message}</p><Button onClick={() => void perform("resolve")}>Reintentar</Button>
   </section>;
 
-  const isOpen = state.status === "open";
   const { details } = state;
-  return <section className="reveal-gift">
-    <div className={`reveal-gift__box ${isOpen ? "reveal-gift__box--open" : ""}`} aria-hidden="true"><Gift size={86} /></div>
-    <div className="reveal-gift__copy">
-      <p>Hola {details.giverName}</p>
-      <p><strong>{details.kind === "baby" ? "Regalo para bebé" : "Regalo adulto"}</strong></p>
-      <h1>{isOpen ? details.kind === "baby" ? "Regalas a un bebé..." : "Regalas a..." : "Tu Amigo Invisible de Reyes está preparado"}</h1>
-      {state.status === "error" && <p role="alert">{state.message}</p>}
-      {isOpen ? <strong className="reveal-gift__name animate-pop">{state.receiverName}</strong> :
-        <Button className="min-h-11 px-6" size="lg" variant="secondary" type="button" disabled={state.status === "opening"} onClick={() => void perform("open", details)}>
-          {state.status === "opening" ? "Abriendo..." : state.status === "error" ? "Reintentar apertura" : "Abrir regalo"}
-        </Button>}
-    </div>
-  </section>;
+  return <RevealPresentation
+    giverName={details.giverName}
+    kind={details.kind}
+    opened={state.status === "open"}
+    receiverName={state.status === "open" ? state.receiverName : undefined}
+    opening={state.status === "opening"}
+    error={state.status === "error" ? state.message : undefined}
+    onOpen={() => void perform("open", details)}
+  />;
 }

@@ -8,10 +8,12 @@ interface Props {
   title: string;
   description?: string;
   showLogout?: boolean;
+  showFooter?: boolean;
+  showSimulationLinks?: boolean;
   animatedBackground?: boolean;
 }
 
-const { title, description = "Amigo Invisible familiar para Reyes.", showLogout = false, animatedBackground = true } = Astro.props;
+const { title, description = "Amigo Invisible familiar para Reyes.", showLogout = false, showFooter = true, showSimulationLinks = false, animatedBackground = true } = Astro.props;
 ---
 
 <!doctype html>
@@ -37,7 +39,7 @@ const { title, description = "Amigo Invisible familiar para Reyes.", showLogout 
     <ThreeGiftBackground animated={animatedBackground} />
     <div class="app-content-layer">
       <slot />
-      <Footer showLogout={showLogout} />
+      {showFooter && <Footer showLogout={showLogout} showSimulationLinks={showSimulationLinks} />}
     </div>
   </body>
 </html>

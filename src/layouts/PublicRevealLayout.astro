@@ -3,15 +3,33 @@ import BaseLayout from "./BaseLayout.astro";
 
 interface Props {
   title: string;
+  simulation?: boolean;
 }
 
-const { title } = Astro.props;
+const { title, simulation = false } = Astro.props;
 ---
 
-<BaseLayout title={`${title} | Secret Sánchez`}>
-  <main>
-    <div class="page-shell">
+<BaseLayout title={`${title} | Secret Sánchez`} showFooter={false}>
+  <main class:list={{ "public-reveal-layout--simulation": simulation }}>
+    <div class:list={["page-shell", simulation && "public-reveal-layout__shell"]}>
       <slot />
     </div>
   </main>
 </BaseLayout>
+
+<style is:global>
+  .public-reveal-layout--simulation {
+    display: flex;
+    flex: 1;
+  }
+
+  .public-reveal-layout__shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .public-reveal-layout--simulation .reveal-gift {
+    min-height: max(360px, calc(100dvh - 14rem));
+  }
+</style>
