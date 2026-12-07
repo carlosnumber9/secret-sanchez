@@ -241,7 +241,9 @@ La navegación nunca elige implícitamente “el último sorteo”. `/inicio`, `
 
 ## Configuración de participantes
 
-Cada edición agrupa a la familia por unidades. El switch de la unidad prevalece sobre los controles individuales. Los bebés se marcan únicamente en `/familia` y aparecen como etiqueta no editable: reciben, no regalan y no muestran canales. Cada unidad selecciona un representante adulto. La pantalla separa adultos, bebés, regaladores, receptores y unidades preparadas. Email y WhatsApp solo pueden seleccionarse cuando la persona tiene el dato correspondiente en la familia; una persona puede permanecer en el censo sin ningún contacto.
+Cada edición agrupa a la familia por unidades. El switch de la unidad prevalece sobre los controles individuales. Los bebés se marcan únicamente en `/familia` y aparecen como etiqueta no editable: reciben dos regalos, no regalan y no muestran canales. Los adultos tienen controles independientes para regalar a adultos, recibir de adultos y regalar a bebés. Se necesitan dos regaladores infantiles por bebé; cada uno aporta un regalo. No existen representantes. Email y WhatsApp solo pueden seleccionarse cuando la persona tiene el dato correspondiente en la familia; una persona puede permanecer en el censo sin ningún contacto.
+
+«Realizar reparto» genera las dos capas juntas y no envía mensajes. El envío se inicia después con confirmación. La tabla distingue encargos adultos e infantiles y añade «Familiar asignado», con nombre precargado y oculto visualmente por defecto. El ojo muestra u oculta cada nombre al instante, sin consultas ni auditoría adicional; no modifica el estado de apertura del enlace.
 
 En envíos, Email y WhatsApp muestran estados independientes. Juan puede seleccionar asignaciones para reenviar y copiar cualquier enlace mediante un icono; la copia es un respaldo y no altera los estados.
 

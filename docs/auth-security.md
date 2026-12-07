@@ -63,6 +63,8 @@ El token funciona como credencial: quien posee la URL puede ver la asignación. 
 - Debe definirse cómo invalidarlo al regenerar.
 - Las URLs en claro solo deben vivir el tiempo imprescindible para entregarlas.
 
+El panel administrativo también permite consultar el receptor sin usar el enlace público: la tabla carga los nombres bajo la autorización administrativa existente y los oculta visualmente hasta pulsar el ojo. No añade peticiones, permisos ni auditoría específicos, y no marca el enlace como abierto. Cualquier administrador autorizado puede inspeccionar esos datos aunque no pulse el ojo; esa ocultación no es una protección de seguridad.
+
 ## Variables y secretos
 
 ### Públicas

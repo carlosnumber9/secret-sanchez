@@ -3,18 +3,20 @@ import { useBrowserDebug } from "@/lib/use-browser-debug";
 import { browserDebug, debugFetch } from "@/lib/browser-debug";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Copy, Mail, MessageCircle, RefreshCw, Send } from "lucide-react";
+import { Copy, Eye, EyeOff, Mail, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createAsyncLifetime } from "@/lib/async-lifetime";
 import { deliveryOperation, runDeliveryBatches } from "@/lib/delivery-operation";
 import { registerNavigationGuard } from "@/lib/navigation-guard";
+import { assignmentKindLabel, toggleAssignmentVisibility } from "@/lib/assignment-presentation";
 import "./DeliveryStatusPanel.css";
 
 type DeliveryStatus = "sent" | "pending" | "failed" | "delivered" | "read" | "missing" | "skipped" | "unknown";
 type Delivery = {
   id: string;
   name: string;
-  giverKind: "participant" | "familyIsland";
+  kind: "adult" | "baby";
+  receiverName: string;
   preferredChannel: "email" | "whatsapp" | "both" | null;
   emailStatus: DeliveryStatus;
   whatsappStatus: DeliveryStatus;
@@ -35,6 +37,7 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
   const [refreshFailed, setRefreshError] = useState(false);
   const busyRef = useRef(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [visibleAssignments, setVisibleAssignments] = useState<Set<string>>(() => new Set());
   const [message, setMessage] = useState("");
   const [localBusy, setBusy] = useState(false);
   const operation = deliveryOperation(editionId);
@@ -202,11 +205,15 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
     {message && <p role="status">{message}</p>}
     <section className="delivery-panel">
       {deliveries.map((delivery) => <article className="delivery-panel__row" key={delivery.id}>
-        <label><input type="checkbox" checked={selected.includes(delivery.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, delivery.id] : current.filter((id) => id !== delivery.id))} aria-label={`Seleccionar ${delivery.name}`} /></label>
-        <div className="delivery-panel__person"><h3>{delivery.name}</h3><p>{delivery.giverKind === "familyIsland" ? "Asignación de unidad" : "Asignación personal"} · {delivery.opened ? "Enlace abierto" : delivery.legacyToken ? "Enlace antiguo no recuperable" : "Sin abrir"}</p></div>
-        <Badge variant={delivery.emailStatus === "failed" ? "destructive" : "outline"}><Mail size={18} />Email {labels[delivery.emailStatus]}</Badge>
-        <Badge variant={delivery.whatsappStatus === "failed" ? "destructive" : "outline"}><MessageCircle size={18} />WhatsApp {labels[delivery.whatsappStatus]}</Badge>
-        <Button variant="outline" className="size-10" size="icon-lg" type="button" disabled={busy || delivery.legacyToken} onClick={() => copyLink(delivery)} aria-label={`Copiar enlace de ${delivery.name}`}><Copy size={19} /></Button>
+        <label><input type="checkbox" checked={selected.includes(delivery.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, delivery.id] : current.filter((id) => id !== delivery.id))} aria-label={`Seleccionar ${delivery.name}, regalo ${assignmentKindLabel(delivery.kind)}`} /></label>
+        <div className="delivery-panel__person"><h3>{delivery.name}</h3><p>Regalo {assignmentKindLabel(delivery.kind)} · {delivery.opened ? "Enlace abierto" : delivery.legacyToken ? "Enlace antiguo no recuperable" : "Sin abrir"}</p></div>
+        <div className="delivery-panel__receiver">
+          <div><h4>Familiar asignado</h4><p>{visibleAssignments.has(delivery.id) ? delivery.receiverName : "Oculto"}</p></div>
+          <Button variant="outline" className="size-10" size="icon-lg" type="button" onClick={() => setVisibleAssignments(current => toggleAssignmentVisibility(current, delivery.id))} aria-label={`${visibleAssignments.has(delivery.id) ? "Ocultar" : "Mostrar"} familiar asignado de ${delivery.name}, regalo ${assignmentKindLabel(delivery.kind)}`} aria-pressed={visibleAssignments.has(delivery.id)}><span className="sr-only">{visibleAssignments.has(delivery.id) ? "Ocultar familiar asignado" : "Mostrar familiar asignado"}</span>{visibleAssignments.has(delivery.id) ? <EyeOff size={19} /> : <Eye size={19} />}</Button>
+        </div>
+        <Badge className="delivery-panel__status" variant={delivery.emailStatus === "failed" ? "destructive" : "outline"}><Mail size={18} />Email {labels[delivery.emailStatus]}</Badge>
+        <Badge className="delivery-panel__status" variant={delivery.whatsappStatus === "failed" ? "destructive" : "outline"}><MessageCircle size={18} />WhatsApp {labels[delivery.whatsappStatus]}</Badge>
+        <Button variant="outline" className="size-10" size="icon-lg" type="button" disabled={busy || delivery.legacyToken} onClick={() => copyLink(delivery)} aria-label={`Copiar enlace de ${delivery.name}, regalo ${assignmentKindLabel(delivery.kind)}`}><Copy size={19} /></Button>
       </article>)}
     </section>
   </section>;

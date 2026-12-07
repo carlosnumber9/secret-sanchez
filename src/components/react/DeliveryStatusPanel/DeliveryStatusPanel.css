@@ -6,7 +6,7 @@
 .delivery-panel__row {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(180px, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(140px, 1fr) minmax(180px, 1fr) auto auto auto;
   gap: var(--space-md);
   align-items: center;
   min-height: 76px;
@@ -24,6 +24,22 @@
   gap: 0.25rem;
 }
 
+.delivery-panel__receiver {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.delivery-panel__receiver h4 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.delivery-panel__receiver p {
+  overflow-wrap: anywhere;
+}
+
 .delivery-panel__actions {
   display: flex;
   gap: var(--space-sm);
@@ -31,9 +47,16 @@
 
 @media (max-width: 900px) {
   .delivery-panel__row {
-    grid-template-columns: 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 0.75rem;
     padding: var(--space-lg);
+  }
+
+  .delivery-panel__person,
+  .delivery-panel__receiver,
+  .delivery-panel__status,
+  .delivery-panel__row > button:last-child {
+    grid-column: 2;
   }
 
   .delivery-panel__actions {
