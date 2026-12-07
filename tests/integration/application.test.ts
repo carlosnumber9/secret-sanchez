@@ -29,6 +29,17 @@ async function fixture(work: (data: Awaited<ReturnType<typeof seed>>) => Promise
   }
 }
 
+function hasSqlState(error: unknown, sqlState: string) {
+  const seen = new Set<object>();
+  let current = error;
+  while (current && typeof current === "object" && !seen.has(current)) {
+    seen.add(current);
+    if ("code" in current && current.code === sqlState) return true;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return false;
+}
+
 async function seed() {
   const [admin] = await db.insert(s.adminUsers).values({ email: `${crypto.randomUUID()}@example.invalid`, name: "Integration" }).returning();
   const [family] = await db.insert(s.families).values({ name: "Integration", slug: crypto.randomUUID(), ownerAdminId: admin.id }).returning();
@@ -115,6 +126,117 @@ test("concurrent generation produces exactly one current draw and locks editing"
   assert.equal(rows.length, 1);
   await assert.rejects(updateOwnedEdition(data.admin.id, data.edition.id, { name: "Changed" }), { code: "EDITION_LOCKED" });
   await assert.rejects(updateOwnedEdition(crypto.randomUUID(), data.edition.id, { name: "Foreign" }), { code: "EDITION_NOT_FOUND" });
+}));
+
+test("baby-only editions assign two distinct people from distinct outside units and enforce assignment uniqueness", async () => fixture(async (data) => {
+  const [baby] = await db.insert(s.participants).values({
+    familyId: data.family.id, familyIslandId: data.islands[0].id, name: "Synthetic baby", isBaby: true,
+    email: null, phone: null, preferredChannel: null
+  }).returning();
+  await db.insert(s.editionParticipants).values({
+    editionId: data.edition.id, participantId: baby.id, enabled: true, canGive: false, canReceive: true,
+    canGiveToBabies: false, isBaby: true, preferredChannel: null
+  });
+  await assert.rejects(
+    db.update(s.editionParticipants).set({ canGiveToBabies: true }).where(eq(s.editionParticipants.participantId, baby.id)),
+    (error: unknown) => hasSqlState(error, "23514")
+  );
+  for (const [index, person] of data.people.entries()) {
+    await db.update(s.editionParticipants).set(index > 0
+      ? { canGive: false, canReceive: false, canGiveToBabies: true }
+      : { enabled: false, canGive: false, canReceive: false })
+      .where(eq(s.editionParticipants.participantId, person.id));
+  }
+  const { draw } = await generation(data);
+  const babyAssignments = await db.select().from(s.assignments)
+    .where(and(eq(s.assignments.drawId, draw.id), eq(s.assignments.kind, "baby")));
+  assert.equal(babyAssignments.length, 2);
+  assert.equal(new Set(babyAssignments.map(({ giverId }) => giverId)).size, 2);
+  const snapshots = await db.select().from(s.drawParticipants).where(eq(s.drawParticipants.drawId, draw.id));
+  const snapshotById = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  const babySnapshot = snapshots.find(({ sourceParticipantId }) => sourceParticipantId === baby.id)!;
+  assert.ok(babyAssignments.every(({ giverId }) =>
+    snapshotById.get(giverId)?.sourceFamilyIslandId !== babySnapshot.sourceFamilyIslandId
+  ));
+  const deliveries = (await getEditionAppState(data.admin.id, data.edition.id, "deliveries")).deliveries;
+  assert.equal(deliveries.length, 2);
+  assert.ok(deliveries.every(({ kind, receiverName }) => kind === "baby" && receiverName === baby.name));
+  const emailKinds: Array<"adult" | "baby" | undefined> = [];
+  await sendAdminNotifications({
+    admin: data.admin, editionId: data.edition.id, mode: "pending", scope: "all", idempotencyKey: crypto.randomUUID()
+  }, {
+    email: async (message) => {
+      emailKinds.push(message.kind);
+      return { ok: true, providerMessageId: crypto.randomUUID() };
+    },
+    whatsapp: async () => { throw new Error("Unexpected WhatsApp call"); }
+  });
+  assert.deepEqual(emailKinds, ["baby", "baby"]);
+  const [assignment] = babyAssignments;
+  await assert.rejects(db.insert(s.assignments).values({
+    drawId: assignment.drawId, giverId: assignment.giverId, receiverId: babyAssignments[1].receiverId,
+    kind: "baby", revealTokenHash: crypto.randomUUID().replaceAll("-", "")
+  }), (error: unknown) => hasSqlState(error, "23505"));
+}));
+
+test("mixed draws keep adult roles and add one baby gift per selected adult", async () => fixture(async (data) => {
+  const [fourthIsland] = await db.insert(s.familyIslands).values({
+    familyId: data.family.id, name: "Unit 4"
+  }).returning();
+  const [fourthAdult] = await db.insert(s.participants).values({
+    familyId: data.family.id, familyIslandId: fourthIsland.id, name: "Person 4",
+    email: "person4@example.invalid", preferredChannel: "email"
+  }).returning();
+  await db.insert(s.editionIslandConfigs).values({ editionId: data.edition.id, familyIslandId: fourthIsland.id, enabled: true });
+  await db.insert(s.editionParticipants).values({
+    editionId: data.edition.id, participantId: fourthAdult.id, enabled: true, canGive: true, canReceive: true,
+    canGiveToBabies: true, isBaby: false, preferredChannel: "email"
+  });
+  const [babyIsland] = await db.insert(s.familyIslands).values({
+    familyId: data.family.id, name: "Baby unit"
+  }).returning();
+  await db.insert(s.editionIslandConfigs).values({ editionId: data.edition.id, familyIslandId: babyIsland.id, enabled: true });
+  const babies = await db.insert(s.participants).values(["Synthetic baby A", "Synthetic baby B"].map((name) => ({
+    familyId: data.family.id, familyIslandId: babyIsland.id, name, isBaby: true,
+    email: null, phone: null, preferredChannel: null
+  }))).returning();
+  await db.insert(s.editionParticipants).values(babies.map((baby) => ({
+    editionId: data.edition.id, participantId: baby.id, enabled: true, canGive: false, canReceive: true,
+    canGiveToBabies: false, isBaby: true, preferredChannel: null
+  })));
+  const adults = [...data.people, fourthAdult];
+  await db.update(s.editionParticipants).set({ canGiveToBabies: true })
+    .where(inArray(s.editionParticipants.participantId, adults.map(({ id }) => id)));
+  const { draw, adultAssignmentCount, babyAssignmentCount } = await generation(data);
+  assert.equal(adultAssignmentCount, 4);
+  assert.equal(babyAssignmentCount, 4);
+  const rows = await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id));
+  assert.equal(rows.filter(({ kind }) => kind === "adult").length, 4);
+  const babyRows = rows.filter(({ kind }) => kind === "baby");
+  assert.equal(new Set(babyRows.map(({ giverId }) => giverId)).size, 4);
+  const snapshots = await db.select().from(s.drawParticipants).where(eq(s.drawParticipants.drawId, draw.id));
+  const snapshotById = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  for (const baby of babies) {
+    const babySnapshot = snapshots.find(({ sourceParticipantId }) => sourceParticipantId === baby.id)!;
+    const received = babyRows.filter(({ receiverId }) => receiverId === babySnapshot.id);
+    assert.equal(received.length, 2);
+    const giverIslands = received.map(({ giverId }) => snapshotById.get(giverId)?.sourceFamilyIslandId);
+    assert.equal(new Set(giverIslands).size, 2);
+    assert.ok(giverIslands.every((islandId) => islandId !== babyIsland.id));
+  }
+  const assignment = rows.find(({ kind }) => kind === "adult")!;
+  const [unusedGiver] = await db.insert(s.drawParticipants).values({
+    drawId: draw.id, name: "Synthetic unused adult", email: null, phone: null, preferredChannel: null,
+    isBaby: false, familyIslandName: "Synthetic unit", canGive: false, canReceive: false, canGiveToBabies: false
+  }).returning();
+  await assert.rejects(db.insert(s.assignments).values({
+    drawId: assignment.drawId, giverId: assignment.giverId, receiverId: assignment.receiverId,
+    kind: "adult", revealTokenHash: crypto.randomUUID().replaceAll("-", "")
+  }), (error: unknown) => hasSqlState(error, "23505"));
+  await assert.rejects(db.insert(s.assignments).values({
+    drawId: assignment.drawId, giverId: unusedGiver.id, receiverId: assignment.receiverId,
+    kind: "adult", revealTokenHash: crypto.randomUUID().replaceAll("-", "")
+  }), (error: unknown) => hasSqlState(error, "23505"));
 }));
 
 test("partial participant options preserve other fields, reject invalid roles and avoid no-op writes", async () => fixture(async (data) => {
@@ -270,10 +392,6 @@ test("edition deletion cascades its history while preserving census, other editi
   const notifications = await db.insert(s.notificationLogs).values(assignments.map(a => ({
     assignmentId: a.id, channel: "email" as const, recipient: "synthetic@example.invalid", status: "sent" as const
   }))).returning();
-  await db.insert(s.drawIslands).values({
-    drawId: second.draw.id, sourceFamilyIslandId: data.islands[0].id, name: "Snapshot",
-    representativeSourceParticipantId: data.people[0].id, representativeName: "Representative", preferredChannel: "email"
-  });
   await db.insert(s.exclusionRules).values({
     editionId: data.edition.id, fromParticipantId: data.people[0].id, toParticipantId: data.people[1].id
   });
@@ -295,7 +413,7 @@ test("edition deletion cascades its history while preserving census, other editi
   ] as const) {
     assert.deepEqual(await db.select().from(table).where(eq(column, data.edition.id)), []);
   }
-  for (const table of [s.drawParticipants, s.drawIslands, s.assignments]) {
+  for (const table of [s.drawParticipants, s.assignments]) {
     assert.deepEqual(await db.select().from(table).where(inArray(table.drawId, drawIds)), []);
   }
   assert.deepEqual(await db.select().from(s.notificationLogs).where(inArray(s.notificationLogs.id, notifications.map(n => n.id))), []);

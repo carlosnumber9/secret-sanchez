@@ -1,16 +1,18 @@
 import { registeredAdmin } from "@/db/admin-access";
 import { observe } from "@/lib/logger";
+import { alias } from "drizzle-orm/pg-core";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { assignments, drawEditions, drawIslands, drawParticipants, draws, notificationLogs } from "@/db/schema";
+import { assignments, drawEditions, drawParticipants, draws, notificationLogs } from "@/db/schema";
+
+const receiverSnapshot = alias(drawParticipants, "receiver");
 
 export async function listAssignmentsForDraw(drawId: string) {
   return observe("db.assignments.list", { drawId }, async () => {
     return db
-      .select({ assignment: assignments, giver: drawParticipants, giverIsland: drawIslands })
+      .select({ assignment: assignments, giver: drawParticipants })
       .from(assignments)
-      .leftJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
-      .leftJoin(drawIslands, eq(assignments.giverIslandId, drawIslands.id))
+      .innerJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
       .where(eq(assignments.drawId, drawId));
 
   }, r => ({ rowCount: r.length }), { debug: true });
@@ -20,17 +22,15 @@ export async function getOwnedAssignment(assignmentId: string, adminId: string) 
   return observe("db.assignments.owned", { assignmentId }, async () => {
     const [row] = await db
       .select({
-        assignment: { id: assignments.id, revealTokenCiphertext: assignments.revealTokenCiphertext },
+        assignment: { id: assignments.id, kind: assignments.kind, revealTokenCiphertext: assignments.revealTokenCiphertext },
         giver: { id: drawParticipants.id, sourceParticipantId: drawParticipants.sourceParticipantId },
-        giverIsland: { id: drawIslands.id, sourceFamilyIslandId: drawIslands.sourceFamilyIslandId, representativeSourceParticipantId: drawIslands.representativeSourceParticipantId },
         draw: { id: draws.id, status: draws.status },
-         edition: { id: drawEditions.id }
+        edition: { id: drawEditions.id }
       })
       .from(assignments)
       .innerJoin(draws, eq(assignments.drawId, draws.id))
       .innerJoin(drawEditions, eq(draws.editionId, drawEditions.id))
-      .leftJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
-      .leftJoin(drawIslands, eq(assignments.giverIslandId, drawIslands.id))
+      .innerJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
       .where(and(eq(assignments.id, assignmentId), registeredAdmin(adminId)))
       .limit(1);
     return row ?? null;
@@ -47,13 +47,13 @@ export async function listDeliveryAssignmentsForDraw(drawId: string) {
       order by n.created_at desc, n.id desc limit 1
     )`;
     return db.select({
-      assignment: { id: assignments.id, openedAt: assignments.openedAt, revealTokenCiphertext: sql<boolean>`${assignments.revealTokenCiphertext} is not null` },
-      giver: { name: drawParticipants.name, email: drawParticipants.email, phone: drawParticipants.phone, preferredChannel: drawParticipants.preferredChannel },
-      giverIsland: { name: drawIslands.name, representativeName: drawIslands.representativeName, representativeEmail: drawIslands.representativeEmail, representativePhone: drawIslands.representativePhone, preferredChannel: drawIslands.preferredChannel },
+      assignment: { id: assignments.id, kind: assignments.kind, openedAt: assignments.openedAt, revealTokenCiphertext: sql<boolean>`${assignments.revealTokenCiphertext} is not null` },
+      giver: { id: drawParticipants.sourceParticipantId, name: drawParticipants.name, email: drawParticipants.email, phone: drawParticipants.phone, preferredChannel: drawParticipants.preferredChannel },
+      receiverName: receiverSnapshot.name,
       emailLog: latestLog("email"), whatsappLog: latestLog("whatsapp")
     }).from(assignments)
-      .leftJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
-      .leftJoin(drawIslands, eq(assignments.giverIslandId, drawIslands.id))
+      .innerJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
+      .innerJoin(receiverSnapshot, eq(assignments.receiverId, receiverSnapshot.id))
       .where(eq(assignments.drawId, drawId));
 
   }, r => ({ rowCount: r.length }), { debug: true });
@@ -63,13 +63,11 @@ export async function getRevealPreparation(tokenHash: string) {
   return observe("db.reveal.prepare", {}, async () => {
     const [row] = await db.select({
       assignmentId: assignments.id,
-      giverName: sql<string>`coalesce(${drawParticipants.name}, ${drawIslands.representativeName})`,
-      giverKind: sql<"participant" | "familyIsland">`case when ${assignments.giverId} is not null then 'participant' else 'familyIsland' end`,
-      giverIslandName: drawIslands.name,
+      giverName: drawParticipants.name,
+      kind: assignments.kind,
       alreadyOpened: sql<boolean>`${assignments.openedAt} is not null`
     }).from(assignments)
-      .leftJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
-      .leftJoin(drawIslands, eq(assignments.giverIslandId, drawIslands.id))
+      .innerJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
       .innerJoin(draws, eq(assignments.drawId, draws.id))
       .where(and(eq(assignments.revealTokenHash, tokenHash), ne(draws.status, "revoked"))).limit(1);
     return row ?? null;

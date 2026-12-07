@@ -21,7 +21,7 @@ test("consolidation retains only the chosen family graph and preserves accounts 
   snapshot.families = [{ id: "keep" }, { id: "remove" }];
   for (const t of ["family_islands", "participants", "draw_editions"]) snapshot[t] = ["keep", "remove"].map(id => ({ id: `${id}-edition`, family_id: id }));
   for (const t of ["edition_participants", "edition_island_configs", "draw_rules", "exclusion_rules", "draws"]) snapshot[t] = ["keep", "remove"].map(id => ({ id: `${id}-draw`, edition_id: `${id}-edition` }));
-  for (const t of ["draw_participants", "draw_islands", "assignments"]) snapshot[t] = ["keep", "remove"].map(id => ({ id: `${id}-assignment`, draw_id: `${id}-draw`, email: `${id}@example.invalid` }));
+  for (const t of ["draw_participants", "assignments"]) snapshot[t] = ["keep", "remove"].map(id => ({ id: `${id}-assignment`, draw_id: `${id}-draw`, email: `${id}@example.invalid` }));
   snapshot.notification_logs = ["keep", "remove"].map(id => ({ id, assignment_id: `${id}-assignment` }));
   const before = structuredClone(snapshot);
   const retained = retainedFamilySnapshot(snapshot, "keep");

@@ -2,7 +2,7 @@
 
 ## Dos capas del reparto
 
-El intento se genera de forma transaccional mediante dos emparejamientos independientes.
+El intento se genera de forma transaccional con dos repartos de roles independientes. «Realizar reparto» guarda ambos o ninguno y nunca envía mensajes. Puede haber ediciones solo adultas, solo infantiles o mixtas.
 
 ### Adultos
 
@@ -14,28 +14,28 @@ El intento se genera de forma transaccional mediante dos emparejamientos indepen
 
 ### Bebés
 
-- Cada bebé activo recibe exactamente un regalo y nunca aparece como regalador personal.
-- El regalador es una unidad familiar con representante válido.
-- La unidad no puede ser la del bebé.
-- Una unidad regala como máximo a un bebé.
-- Una unidad que contiene bebés puede regalar a otro bebé.
-- El mismo motor de emparejamiento busca una solución completa o rechaza el sorteo sin persistencia parcial.
+- Cada bebé activo recibe exactamente dos regalos y nunca regala.
+- Cada adulto seleccionado como regalador infantil aporta exactamente un regalo; su rol adulto es independiente.
+- Hacen falta exactamente dos adultos distintos por bebé: seis bebés requieren doce adultos.
+- Los dos regaladores de un bebé pertenecen a núcleos diferentes y ninguno pertenece al del bebé.
+- Un núcleo puede aportar varios adultos. No se crean núcleos artificiales ni se cambia la pertenencia familiar para aumentar sus aportaciones.
+- El motor busca una solución completa; no relaja reglas ni guarda resultados parciales si la selección es incompatible.
 
 El tamaño depende de los roles y personas habilitados de cada edición, sin un censo familiar codificado en el motor.
 
 ## Validación previa
 
-Antes de crear el intento se validan roles, igualdad adulta, representantes, canales, contactos y viabilidad de ambas capas. Solo los adultos que regalan y los representantes necesitan un canal automático porque son quienes reciben enlaces.
+Antes de crear el intento se validan roles, igualdad adulta, número de aportaciones infantiles, canales, contactos y viabilidad de ambas capas. Los adultos que regalan en cualquiera de los dos repartos necesitan un canal automático porque son quienes reciben enlaces. Un adulto puede participar únicamente en el reparto infantil.
 
 ## Persistencia
 
 1. Se bloquea primero la familia y después la edición y se rechaza otro intento vigente.
 2. Se generan ambas capas en memoria.
-3. Se crean `draw_participants` y `draw_islands` con contactos y canales congelados.
+3. Se crean snapshots personales en `draw_participants` con contactos, canales, pertenencia familiar y roles congelados.
 4. Cada asignación recibe hash y ciphertext AES-256-GCM del token.
 5. Se confirma el intento y la edición en una transacción.
 
-El panel administrativo muestra a quién pertenece cada enlace, pero nunca el receptor. Las APIs públicas resuelven el receptor únicamente mediante un token de un intento no revocado.
+El panel administrativo carga el nombre receptor y el tipo de encargo junto con la tabla. La columna «Familiar asignado» oculta cada nombre visualmente por defecto; un botón de ojo permite mostrarlo y ocultarlo localmente, sin petición adicional ni auditoría específica. No es una barrera de seguridad frente al administrador. Consultarlo no marca el enlace como abierto. Las APIs públicas siguen requiriendo un token de un intento no revocado.
 
 ## Revocación
 
@@ -43,7 +43,7 @@ El panel administrativo muestra a quién pertenece cada enlace, pero nunca el re
 
 ## Pruebas
 
-Las pruebas repiten las invariantes adultas y el escenario de 9 unidades y 6 bebés, comprobando unidades distintas, ausencia de asignación propia e imposibilidad explícita cuando faltan unidades.
+Las pruebas repiten las invariantes adultas e infantiles, incluida la selección de doce adultos para seis bebés, la diversidad de núcleos por receptor y el rechazo de selecciones incompatibles aunque el número de adultos sea suficiente.
 
 El validador comprueba la cobertura exacta y única de regaladores y receptores de forma independiente del generador, y rechaza identidades duplicadas en la entrada.
 

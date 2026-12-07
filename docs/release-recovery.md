@@ -1,6 +1,6 @@
 # Release y recuperación
 
-Revisado el 7 de diciembre de 2026. Este documento registra evidencia local y la operación de Production ya completada; no constituye autorización permanente para futuras copias, restauraciones, migraciones o acciones sobre servicios reales.
+Revisado el 8 de diciembre de 2026. Este documento registra evidencia local y las operaciones de Production ya completadas; no constituye autorización permanente para futuras copias, restauraciones, migraciones o acciones sobre servicios reales.
 
 ## Evidencia local
 
@@ -33,6 +33,14 @@ Tras la promoción, health y página de login respondieron `200`, la API adminis
 
 ## Preparación de una release operativa futura
 
+### Aportaciones infantiles individuales — 8 de diciembre de 2026
+
+Validación independiente: 163 unitarias, 49 de integración, build SSR sin errores, smoke SSR, `db:check`, recuperación sintética de quince tablas y comprobación de whitespace. Se comprobó en navegador un reparto sintético con cinco núcleos, seis bebés y doce regaladores infantiles: doce encargos adultos y doce infantiles, sin notificaciones ni aperturas. El ojo mostró y ocultó el receptor sin añadir peticiones. Se observaron avisos CSP de estilos durante la navegación de la sesión instrumentada; no se certifica ausencia de avisos de consola.
+
+La operación autorizada creó una copia cifrada de `public` y `drizzle`, verificó su restauración local exacta y ensayó `0013`. También se verificó con fixtures que los intentos colectivos antiguos se eliminan con sus dependencias y conservan el contador, mientras los intentos adultos permanecen. La migración real confirmó catorce entradas del journal, RLS y ausencia de grants para `anon`/`authenticated`. Se conservaron censo, contactos, tres ediciones, tres intentos, doce asignaciones y cuarenta y un logs; el destino no tenía asignaciones colectivas. No se fusionaron ediciones ni se enviaron mensajes reales. La publicación Git no acredita por sí misma el estado de un despliegue Vercel.
+
+### Procedimiento para una operación posterior
+
 1. Registrar SHA, despliegue anterior conocido, proyecto de destino, responsable y ventana. Seleccionar explícitamente Production o el proyecto independiente de Preview. No copiar claves productivas a Preview.
 2. Revisar SQL pendiente contra el journal real. No reejecutar `0000` sobre tablas existentes ni insertar marcas de migración para silenciar divergencias. Resolver primero cualquier baseline incierta con el propietario.
 3. Obtener autorización explícita independiente para cada futura copia, restauración o migración, con alcance, custodio y destino definidos. La autorización del 7 de diciembre no se extiende a operaciones posteriores.
@@ -52,6 +60,7 @@ La [documentación de backups de Supabase](https://supabase.com/docs/guides/plat
 | `0010` | Contadores compartidos de peticiones | Tabla presente, RLS y límite compartido entre instancias. |
 | `0011` | Eventos administrativos persistentes | Eventos nuevos se guardan; definir retención y acceso operativo. |
 | `0012` | Elimina `draw_editions.year`, `draw_editions.kind`, el enum `edition_kind` y el índice único asociado; reconstruye el índice de historial | Ediciones y sorteos existentes se conservan; no cambia los snapshots. Requiere el nuevo código, promovido tras aplicar la migración. |
+| `0013` | Aportaciones infantiles individuales y tipo de encargo; elimina representantes y unidades regaladoras | Borra intentos con asignaciones colectivas antiguas y sus dependencias, conservando el contador; no fusiona ediciones. El código anterior deja de ser compatible. |
 
 `0008`–`0012` están aplicadas en Production y su secuencia fue ensayada contra la restauración local verificada. Sin `0010`, el límite sería por memoria de instancia; sin `0011`, la auditoría persistente no existiría. Las migraciones anteriores no se reescribieron.
 
@@ -61,6 +70,7 @@ La [documentación de backups de Supabase](https://supabase.com/docs/guides/plat
 2. Elegir el despliegue anterior conocido en Vercel y verificar su compatibilidad con el schema y variables actuales antes de promoverlo. [Instant Rollback](https://vercel.com/docs/instant-rollback) restaura un despliegue; en esta app las migraciones son manuales y no se revierten al cambiar código.
 3. Conservar tablas, índices, auditoría y contadores aditivos. No deshabilitar RLS ni devolver grants públicos para recuperar una versión.
 4. El despliegue previo a `0012` lee `draw_editions.kind` y `draw_editions.year`, ya eliminados en Production; promoverlo sin restaurar compatibilidad rompería las lecturas/escrituras de ediciones. No hay `down` automático: volver a una versión incompatible requiere restaurar columnas y valores mediante un plan revisado con backup verificado y autorización explícita. Un despliegue anterior a `0007` también puede ser incompatible con estados normalizados.
+   Después de `0013`, tampoco es compatible el código que lee representantes, `draw_islands` o `giver_island_id`. Su rollback requiere un plan de restauración explícito, no solo volver a un despliegue anterior.
 5. Volver a comprobar acceso, enlace controlado y destinatarios seguros del entorno no productivo. No reenviar automáticamente mensajes ya aceptados o de resultado incierto.
 
 Si se restaura una base a un punto anterior, mensajes ya entregados siguen existiendo fuera de la app y enlaces revocados podrían volver a estar vigentes. Reconciliar esos intentos antes de reabrir revelaciones o envíos. Nunca derivar tokens desde hashes; sin ciphertext y clave original debe revocarse y regenerarse bajo decisión explícita.

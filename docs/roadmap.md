@@ -7,7 +7,7 @@ Revisado el 8 de noviembre de 2026. Estado de código separado de operación rea
 - [x] Dependencias compatibles, Node 22 y CI reproducible.
 - [x] Login, logout, acceso común de administradores registrados y transacciones coordinadas.
 - [x] Familia permanente, guardado inmediato serializado y revisión de concurrencia.
-- [x] Ediciones, roles, bebés, representantes, reglas y exclusiones desde UI.
+- [x] Ediciones, roles adultos e infantiles independientes, bebés con dos regalos, reglas y exclusiones desde UI.
 - [x] Emparejamiento acotado, validación, snapshots, revocación y contador durable de intentos.
 - [x] Tokens cifrados, revelación atómica y recuperación de fallos temporales.
 - [x] Reservas idempotentes, lotes reanudables y webhooks firmados de ambos proveedores.

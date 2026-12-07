@@ -50,12 +50,12 @@ El MVP queda completo cuando existe un recorrido real y verificable:
 1. Un administrador autorizado entra con email y contraseña.
 2. Mantiene una familia maestra con núcleos, participantes y contactos.
 3. Crea una edición con nombre libre para organizar el sorteo.
-4. Activa personas y unidades, configura roles y canales y elige representantes.
+4. Activa personas y unidades y configura roles adultos, aportaciones infantiles y canales.
 5. La aplicación valida que el reparto es viable.
-6. Genera un intento persistente que puede revocar y relanzar.
-7. Cada regalador adulto o representante recibe automáticamente su enlace vigente.
+6. Genera un intento persistente con ambos repartos, que puede revocar y relanzar. Cada bebé recibe dos regalos de adultos de dos núcleos distintos, nunca del suyo.
+7. Confirma el envío: cada regalador recibe su enlace vigente por encargo. Generar el reparto no envía mensajes.
 8. El participante abre la revelación sin login.
-9. El organizador consulta envíos, fallos, aperturas e intentos anulados.
+9. El organizador consulta envíos, fallos, aperturas e intentos anulados; puede mostrar cada receptor mediante el ojo de la tabla, oculto visualmente por defecto.
 10. Cualquier administrador puede eliminar permanentemente cualquier edición desde su tarjeta, tras confirmar las consecuencias.
 
 El borrado de una edición elimina su configuración, todos sus intentos, asignaciones e historial de envíos e invalida
@@ -81,8 +81,8 @@ Estas ideas pueden evaluarse más adelante, pero no deben retrasar el recorrido 
 - **Edición:** entidad independiente con nombre libre asociada a la familia; no está vinculada a un año ni a un tipo.
 - **Núcleo:** hogar o unidad familiar usada como restricción.
 - **Participante:** persona que puede regalar, recibir o ambas cosas.
-- **Bebé:** participante que recibe, no regala y no tiene contacto propio.
-- **Representante:** adulto que recibe el enlace cuando su unidad regala a un bebé.
+- **Bebé:** participante que recibe dos regalos de dos núcleos distintos y ajenos al suyo, no regala y no tiene contacto propio.
+- **Regalador infantil:** adulto que aporta un regalo a un bebé, independientemente de su rol en el reparto adulto.
 - **Intento de sorteo:** ejecución concreta, vigente o revocada, que contiene snapshots y asignaciones.
 - **Asignación:** relación privada entre quien regala y quien recibe.
 - **Enlace de revelación:** URL con un token secreto de una asignación.

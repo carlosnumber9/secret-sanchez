@@ -25,8 +25,7 @@ export const POST: APIRoute = async ({ request }) => {
       ok: true,
       data: {
         giverName: row.giverName,
-        giverKind: row.giverKind,
-        giverIslandName: row.giverIslandName,
+        kind: row.kind,
         alreadyOpened: row.alreadyOpened
       }
     });

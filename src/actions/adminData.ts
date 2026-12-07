@@ -212,6 +212,7 @@ export async function updateOwnedFamilyLayout(adminId: string, familyId: string,
             await tx.update(editionParticipants).set({
               isBaby: participant.isBaby,
               canGive: !participant.isBaby,
+              canGiveToBabies: false,
               canReceive: true,
               preferredChannel: participant.isBaby ? null : participant.preferredChannel,
               updatedAt: new Date()
@@ -334,6 +335,7 @@ export async function saveOwnedFamilyDraft(adminId: string, familyId: string, dr
       if (changedBabyIds.length && editions.length) {
         await tx.update(editionParticipants).set({
           isBaby: participants.isBaby, canGive: sql`not ${participants.isBaby}`, canReceive: true,
+          canGiveToBabies: false,
           preferredChannel: sql`case when ${participants.isBaby} or ${participants.preferredChannel} = 'manual' then null else ${participants.preferredChannel} end`, updatedAt: new Date()
         }).from(participants).where(and(
           eq(editionParticipants.participantId, participants.id), inArray(participants.id, changedBabyIds),
@@ -429,6 +431,7 @@ export async function updateOwnedParticipant(adminId: string, participantId: str
       if (input.isBaby !== undefined && input.isBaby !== owned.participant.isBaby) {
         await tx.update(editionParticipants).set({
           isBaby: participant.isBaby, canGive: !participant.isBaby, canReceive: true,
+          canGiveToBabies: false,
           preferredChannel: participant.isBaby || participant.preferredChannel === "manual" ? null : participant.preferredChannel,
           updatedAt: new Date()
         }).where(and(

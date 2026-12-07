@@ -70,7 +70,7 @@ Las operaciones medidas producen sufijos `.started`, `.succeeded`, `.failed` y, 
 | `/api/admin/families/[id]/name`, `/layout` | `family.rename.*`, `family.draft.*`, `family.layout.*` | Revisión obsoleta o validación por código, IDs, campos y cantidades; no se registra la revisión hash. |
 | `/api/admin/islands/[id]`, `/participants/[id]` y `/deletion-impact` | `island.update.*`, `participant.update.*`, `*.deletion_impact.*`, `*.delete.*` | IDs, estrategia de movimiento/cascada, campos e impacto agregado. |
 | `/api/admin/editions` y `/[id]` | `edition.create.*`, `edition.update.*`, `edition.delete.*`, `edition.delete_failed` | Familia, edición y estados. El borrado registra el ID de edición y la identidad verificada, nunca su nombre ni enlaces. |
-| `/api/admin/editions/[id]/islands/[islandId]`, `/participants/[participantId]`, `/rules` | `edition.island.*`, `edition.participant.*`, `edition.rules.*` | IDs, representantes, roles, canal, regla de núcleo y cantidad de exclusiones. |
+| `/api/admin/editions/[id]/islands/[islandId]`, `/participants/[participantId]`, `/rules` | `edition.island.*`, `edition.participant.*`, `edition.rules.*` | IDs, roles adultos/infantiles, canal, regla de núcleo y cantidad de exclusiones. |
 | `/ediciones/[id]`, `/sorteo`, `/envios` | `edition.state.*` | Vista de configuración/sorteo/entregas, sorteo vigente y conteos obtenidos. |
 | `/api/admin/editions/[id]/draws/generate` | `draw.generation.*`, `draw.stage` | Bloqueo, validación, configuración, generación de adultos/bebés, snapshots, asignaciones y auditoría; intento, reglas y cantidades. |
 | `/api/admin/editions/[id]/draws/[drawId]/revoke` | `draw.revocation.*` | Edición, sorteo y estado anterior/nuevo; sin motivo libre escrito por el usuario. |

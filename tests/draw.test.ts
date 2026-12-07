@@ -25,6 +25,10 @@ test("an impossible same-island draw is rejected", () => {
   assert.equal(result.ok, false);
 });
 
+test("the adult subdraw can be empty for a baby-only edition", () => {
+  assert.deepEqual(generateDraw([], { noSameIsland: true, exclusions: [] }), { ok: true, assignments: [] });
+});
+
 test("validation rejects duplicate givers even when every receiver is unique", () => {
   const error = validateDraw(people, [
     { giverId: "a", receiverId: "b" },

@@ -1,6 +1,6 @@
 # 0001 — Bebés y regalo por unidad
 
-- Estado: Aceptada
+- Estado: Sustituida por [0002 — Aportaciones infantiles individuales](./0002-aportaciones-infantiles-individuales.md)
 - Fecha: 2026-08-04
 - Responsables: Juan y Carlos
 

@@ -147,7 +147,6 @@ El schema actual incluye:
 - `exclusion_rules`
 - `draws`
 - `draw_participants`
-- `draw_islands`
 - `assignments`
 - `notification_logs`
 - `request_rate_limits` y `audit_events` (opcionales hasta aplicar sus migraciones)
@@ -168,6 +167,10 @@ Estados y enums principales:
 - La generación usa emparejamiento bipartito acotado y barajado con `crypto.randomInt`.
 - La validacion vive en `src/services/draw/validateDraw.ts`.
 - La generacion persistida vive en `src/actions/drawLifecycle.ts`, usa transaccion y rechaza otro sorteo activo.
+- Cada edicion configura roles adultos y `canGiveToBabies` de forma independiente. Cada adulto seleccionado aporta un regalo infantil; cada bebe recibe dos de nucleos distintos, nunca del suyo.
+- Generar guarda ambos repartos o ninguno y no envia mensajes. El envio exige una accion posterior confirmada.
+- No existen representantes ni regaladores colectivos. La pertenencia familiar se usa como restriccion de ambos repartos.
+- La tabla administrativa precarga receptores y permite mostrarlos con un ojo local; la ocultacion es visual, sin API ni auditoria adicional.
 - Los tokens se guardan como hash y ciphertext AES-256-GCM.
 
 ## Notificaciones

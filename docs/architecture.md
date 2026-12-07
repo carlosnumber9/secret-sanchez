@@ -144,7 +144,7 @@ atravesar el límite del servidor.
 ### Sorteo objetivo
 
 1. La aplicación resuelve la configuración de núcleos y participantes de la edición.
-2. El dominio valida roles adultos, bebés, representantes, reglas y exclusiones.
+2. El dominio valida roles adultos, aportaciones infantiles individuales, bebés, reglas y exclusiones. Los dos repartos se guardan en la misma transacción; cada bebé recibe dos regalos de núcleos distintos y ajenos al suyo.
 3. Dentro de una transacción crea un intento numerado, snapshots de personas y unidades, asignaciones personales y de bebés y tokens.
 4. El intento vigente alimenta las entregas y revelaciones.
 5. Una revocación conserva la auditoría, invalida tokens y devuelve la edición a preparación.

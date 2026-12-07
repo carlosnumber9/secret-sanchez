@@ -33,7 +33,7 @@ Prioridad máxima para código de dominio:
 - Hash y construcción de URLs.
 - Selección de canales de notificación y normalización de teléfonos internacionales sin inferir país.
 - Cola serial de guardado: encadenamiento de revisiones y recuperación tras errores.
-- Asignación de bebés a unidades distintas y no repetidas.
+- Dos regalos por bebé de adultos distintos y de dos núcleos diferentes, nunca del propio; un regalo infantil por adulto seleccionado y roles adultos independientes.
 - Progresión monotónica de estados de WhatsApp.
 - Contrato de renombrado individual: validación de entradas, nombres normalizados y propagación de errores de autorización o revisión.
 - Contrato de borrado de edición: UUID, confirmación explícita, rechazo de campos adicionales, identidad administrativa y respuesta sin datos internos.

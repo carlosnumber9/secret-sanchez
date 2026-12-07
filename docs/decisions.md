@@ -11,7 +11,8 @@
 | Auth | Contraseña, allowlist por UUID, fallback solo para filas legacy sin UUID, logout local. |
 | Autorización | Una única familia y sus ediciones compartidas por todos los administradores registrados; cuenta verificada en servidor y familia bloqueada antes de sus hijos al escribir. |
 | Tokens | Aleatorios; hash para búsqueda y AES-256-GCM para entrega autorizada. Revelación pública sin cuenta. |
-| Reparto | Dos emparejamientos independientes; adultos equilibrados y bebés asignados a otro núcleo sin repetirlo. |
+| Reparto | Dos repartos atómicos con roles independientes; adultos equilibrados y dos regalos por bebé desde adultos distintos de dos núcleos diferentes, nunca del suyo. Sin representantes ni núcleos ficticios. |
+| Consulta administrativa | Receptores precargados en la tabla y ocultos visualmente; ojo local por asignación, sin autorización adicional ni auditoría específica. |
 | Regeneración | Revocar primero; un intento vigente, numeración monotónica y secretos nuevos. |
 | Entregas | Gmail SMTP y Kapso, reservas atómicas y deduplicación local. SMTP no garantiza deduplicación externa; un resultado incierto exige revisión y reenvío seleccionado explícito. |
 | Respaldo | Copiar un enlace se audita y no acredita entrega. |
@@ -31,4 +32,4 @@
 
 ## ADR
 
-[0001 — Bebés y regalo por unidad](./adr/0001-bebes-y-regalo-por-unidad.md) conserva el contexto de esa decisión. Una nueva ADR se justifica por una decisión difícil de revertir, sorprendente sin contexto y resultado de una disyuntiva real. Las docs temáticas describen el comportamiento actual; el ADR explica el porqué histórico.
+[0002 — Aportaciones infantiles individuales](./adr/0002-aportaciones-infantiles-individuales.md) sustituye a [0001 — Bebés y regalo por unidad](./adr/0001-bebes-y-regalo-por-unidad.md). El modelo actual elimina representantes y separa los roles adultos de las aportaciones infantiles. Las docs temáticas describen el comportamiento actual; los ADR conservan el porqué histórico.

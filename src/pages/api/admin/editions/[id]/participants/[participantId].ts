@@ -7,6 +7,7 @@ const schema = z.object({
   enabled: z.boolean(),
   canGive: z.boolean(),
   canReceive: z.boolean(),
+  canGiveToBabies: z.boolean(),
   preferredChannel: z.enum(["email", "whatsapp", "both"]).nullable()
 }).partial().strict().refine(value => Object.keys(value).length > 0);
 export const PATCH: APIRoute = async ({ locals, params, request }) => {

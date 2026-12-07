@@ -27,6 +27,7 @@ export const notificationStatus = pgEnum("notification_status", [
   "read",
   "manual"
 ]);
+export const assignmentKind = pgEnum("assignment_kind", ["adult", "baby"]);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -122,6 +123,7 @@ export const editionParticipants = pgTable(
     enabled: boolean("enabled").default(true).notNull(),
     canGive: boolean("can_give").default(true).notNull(),
     canReceive: boolean("can_receive").default(true).notNull(),
+    canGiveToBabies: boolean("can_give_to_babies").default(false).notNull(),
     isBaby: boolean("is_baby").default(false).notNull(),
     preferredChannel: preferredChannel("preferred_channel"),
     ...timestamps
@@ -129,7 +131,7 @@ export const editionParticipants = pgTable(
   (table) => [
     index("edition_participants_person_idx").on(table.participantId),
     uniqueIndex("edition_participants_edition_participant_idx").on(table.editionId, table.participantId),
-    check("edition_participants_baby_roles_check", sql`not ${table.isBaby} or (not ${table.canGive} and ${table.canReceive} and ${table.preferredChannel} is null)`)
+    check("edition_participants_baby_roles_check", sql`not ${table.isBaby} or (not ${table.canGive} and not ${table.canGiveToBabies} and ${table.canReceive} and ${table.preferredChannel} is null)`)
   ]
 ).enableRLS();
 
@@ -144,7 +146,6 @@ export const editionIslandConfigs = pgTable(
       .notNull()
       .references(() => familyIslands.id, { onDelete: "cascade" }),
     enabled: boolean("enabled").default(true).notNull(),
-    representativeParticipantId: uuid("representative_participant_id").references(() => participants.id, { onDelete: "set null" }),
     ...timestamps
   },
   (table) => [uniqueIndex("edition_island_configs_edition_island_idx").on(table.editionId, table.familyIslandId)]
@@ -217,29 +218,11 @@ export const drawParticipants = pgTable(
     familyIslandName: varchar("family_island_name", { length: 180 }).notNull(),
     canGive: boolean("can_give").notNull(),
     canReceive: boolean("can_receive").notNull(),
+    canGiveToBabies: boolean("can_give_to_babies").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
   },
   (table) => [
     index("draw_participants_source_idx").on(table.sourceParticipantId, table.drawId),uniqueIndex("draw_participants_draw_source_idx").on(table.drawId, table.sourceParticipantId)]
-).enableRLS();
-
-export const drawIslands = pgTable(
-  "draw_islands",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    drawId: uuid("draw_id")
-      .notNull()
-      .references(() => draws.id, { onDelete: "cascade" }),
-    sourceFamilyIslandId: uuid("source_family_island_id").references(() => familyIslands.id, { onDelete: "set null" }),
-    name: varchar("name", { length: 180 }).notNull(),
-    representativeSourceParticipantId: uuid("representative_source_participant_id").references(() => participants.id, { onDelete: "set null" }),
-    representativeName: varchar("representative_name", { length: 180 }).notNull(),
-    representativeEmail: varchar("representative_email", { length: 320 }),
-    representativePhone: varchar("representative_phone", { length: 48 }),
-    preferredChannel: preferredChannel("preferred_channel").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
-  },
-  (table) => [uniqueIndex("draw_islands_draw_source_idx").on(table.drawId, table.sourceFamilyIslandId)]
 ).enableRLS();
 
 export const assignments = pgTable(
@@ -249,8 +232,8 @@ export const assignments = pgTable(
     drawId: uuid("draw_id")
       .notNull()
       .references(() => draws.id, { onDelete: "cascade" }),
-    giverId: uuid("giver_id").references(() => drawParticipants.id, { onDelete: "cascade" }),
-    giverIslandId: uuid("giver_island_id").references(() => drawIslands.id, { onDelete: "cascade" }),
+    giverId: uuid("giver_id").notNull().references(() => drawParticipants.id, { onDelete: "cascade" }),
+    kind: assignmentKind("kind").default("adult").notNull(),
     receiverId: uuid("receiver_id")
       .notNull()
       .references(() => drawParticipants.id, { onDelete: "cascade" }),
@@ -261,10 +244,9 @@ export const assignments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
   },
   (table) => [
-    uniqueIndex("assignments_draw_giver_idx").on(table.drawId, table.giverId).where(sql`${table.giverId} is not null`),
-    uniqueIndex("assignments_draw_giver_island_idx").on(table.drawId, table.giverIslandId).where(sql`${table.giverIslandId} is not null`),
-    uniqueIndex("assignments_draw_receiver_idx").on(table.drawId, table.receiverId),
-    check("assignments_exactly_one_giver_check", sql`num_nonnulls(${table.giverId}, ${table.giverIslandId}) = 1`)
+    uniqueIndex("assignments_draw_giver_kind_idx").on(table.drawId, table.giverId, table.kind),
+    uniqueIndex("assignments_draw_adult_receiver_idx").on(table.drawId, table.receiverId).where(sql`${table.kind} = 'adult'`),
+    uniqueIndex("assignments_draw_giver_receiver_kind_idx").on(table.drawId, table.giverId, table.receiverId, table.kind)
   ]
 ).enableRLS();
 
@@ -336,14 +318,12 @@ export const participantsRelations = relations(participants, ({ one }) => ({
 export const drawsRelations = relations(draws, ({ one, many }) => ({
   edition: one(drawEditions, { fields: [draws.editionId], references: [drawEditions.id] }),
   participants: many(drawParticipants),
-  islands: many(drawIslands),
   assignments: many(assignments)
 }));
 
 export const assignmentsRelations = relations(assignments, ({ one, many }) => ({
   draw: one(draws, { fields: [assignments.drawId], references: [draws.id] }),
   giver: one(drawParticipants, { fields: [assignments.giverId], references: [drawParticipants.id], relationName: "giver" }),
-  giverIsland: one(drawIslands, { fields: [assignments.giverIslandId], references: [drawIslands.id], relationName: "giverIsland" }),
   receiver: one(drawParticipants, { fields: [assignments.receiverId], references: [drawParticipants.id], relationName: "receiver" }),
   notifications: many(notificationLogs)
 }));

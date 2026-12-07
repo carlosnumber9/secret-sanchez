@@ -105,21 +105,13 @@ export async function deleteOwnedEdition(adminId: string, editionId: string, con
   });
 }
 
-export async function updateEditionIsland(adminId: string, editionId: string, islandId: string, input: { enabled?: boolean; representativeParticipantId?: string | null }) {
-  return observe("edition.island", { editionId, islandId, changedFields: Object.keys(input), enabled: input.enabled, representativeParticipantId: input.representativeParticipantId ?? undefined }, async () => {
+export async function updateEditionIsland(adminId: string, editionId: string, islandId: string, input: { enabled?: boolean }) {
+  return observe("edition.island", { editionId, islandId, changedFields: Object.keys(input), enabled: input.enabled }, async () => {
     return withEditableEdition(adminId, editionId, async (tx, owned) => {
-      const [island] = await tx.select({
-        config: editionIslandConfigs,
-        representativeValid: input.representativeParticipantId ? sql<boolean>`exists (
-          select 1 from participants p join edition_participants ep on ep.participant_id = p.id
-          where p.id = ${input.representativeParticipantId}::uuid and p.family_island_id = ${islandId}::uuid
-            and not p.is_baby and ep.edition_id = ${editionId}::uuid and ep.enabled
-        )` : sql<boolean>`true`
-      }).from(editionIslandConfigs)
+      const [island] = await tx.select({ config: editionIslandConfigs }).from(editionIslandConfigs)
         .innerJoin(familyIslands, eq(editionIslandConfigs.familyIslandId, familyIslands.id))
         .where(and(eq(editionIslandConfigs.editionId, editionId), eq(familyIslands.id, islandId), eq(familyIslands.familyId, owned.family.id))).limit(1);
       if (!island) throw new AppError(404, "ISLAND_NOT_FOUND", "El núcleo no pertenece a esta edición.");
-      if (!island.representativeValid) throw new AppError(422, "INVALID_ISLAND_REPRESENTATIVE", "El representante debe ser un adulto activo de la unidad.");
       if (Object.entries(input).every(([key, value]) => island.config[key as keyof typeof input] === value)) return island.config;
       const [config] = await tx.update(editionIslandConfigs).set({ ...input, updatedAt: new Date() })
         .where(and(eq(editionIslandConfigs.editionId, editionId), eq(editionIslandConfigs.familyIslandId, islandId))).returning();
@@ -130,8 +122,8 @@ export async function updateEditionIsland(adminId: string, editionId: string, is
   }, undefined);
 }
 
-export async function updateEditionParticipant(adminId: string, editionId: string, participantId: string, input: Partial<{ enabled: boolean; canGive: boolean; canReceive: boolean; preferredChannel: "email" | "whatsapp" | "both" | null }>) {
-  return observe("edition.participant", { editionId, participantId, changedFields: Object.keys(input), enabled: input.enabled, canGive: input.canGive, canReceive: input.canReceive, channel: input.preferredChannel ?? undefined }, async () => {
+export async function updateEditionParticipant(adminId: string, editionId: string, participantId: string, input: Partial<{ enabled: boolean; canGive: boolean; canReceive: boolean; canGiveToBabies: boolean; preferredChannel: "email" | "whatsapp" | "both" | null }>) {
+  return observe("edition.participant", { editionId, participantId, changedFields: Object.keys(input), enabled: input.enabled, canGive: input.canGive, canReceive: input.canReceive, canGiveToBabies: input.canGiveToBabies, channel: input.preferredChannel ?? undefined }, async () => {
     return withEditableEdition(adminId, editionId, async (tx, owned) => {
       const [person] = await tx.select({
         isBaby: participants.isBaby,
@@ -147,13 +139,13 @@ export async function updateEditionParticipant(adminId: string, editionId: strin
         ...(person.config.preferredChannel === "manual" && input.preferredChannel === undefined ? { preferredChannel: null } : {})
       };
       const next = { ...person.config, ...changes };
-      if (person.isBaby && (next.canGive || !next.canReceive || next.preferredChannel !== null)) {
+      if (person.isBaby && (next.canGive || next.canGiveToBabies || !next.canReceive || next.preferredChannel !== null)) {
         throw new AppError(422, "INVALID_BABY_CONFIGURATION", "Un bebé activo recibe, no regala y no tiene canal de contacto.");
       }
       if (next.preferredChannel !== availableDeliveryChannel(next.preferredChannel === "manual" ? null : next.preferredChannel, Boolean(person.email), participantPhoneIsValid(person.phone ?? ""))) {
         throw new AppError(422, "MISSING_DELIVERY_CONTACT", "Ese canal no está disponible hasta que añadas el contacto en Familia.");
       }
-      if (next.enabled && !next.canGive && !next.canReceive) throw new AppError(422, "PARTICIPANT_WITHOUT_ROLE", "Una persona activa debe regalar, recibir o ambas cosas.");
+      if (next.enabled && !next.canGive && !next.canReceive && !next.canGiveToBabies) throw new AppError(422, "PARTICIPANT_WITHOUT_ROLE", "Una persona activa debe tener al menos un rol en el sorteo.");
       if (Object.entries(changes).every(([key, value]) => person.config[key as keyof typeof changes] === value)) return person.config;
       const [config] = await tx.update(editionParticipants).set({ ...changes, updatedAt: new Date() })
         .where(and(eq(editionParticipants.editionId, editionId), eq(editionParticipants.participantId, participantId))).returning();
@@ -204,7 +196,8 @@ export async function getEditionAppState(adminId: string, editionId: string, vie
     let deliveries: Array<{
       id: string;
       name: string;
-      giverKind: "participant" | "familyIsland";
+      kind: "adult" | "baby";
+      receiverName: string;
       preferredChannel: "email" | "whatsapp" | "both" | null;
       emailStatus: "skipped" | "pending" | "missing" | "sent" | "delivered" | "failed" | "read" | "unknown";
       whatsappStatus: "skipped" | "pending" | "missing" | "sent" | "delivered" | "failed" | "read" | "unknown";
@@ -214,23 +207,24 @@ export async function getEditionAppState(adminId: string, editionId: string, vie
     let exposure: { notifications: number; manual: number | null; opened: number } = { notifications: 0, manual: null, opened: 0 };
     if (currentDraw && view === "deliveries") {
       const assignmentRows = await listDeliveryAssignmentsForDraw(currentDraw.id);
-      deliveries = assignmentRows.map(({ assignment, giver, giverIsland, emailLog, whatsappLog }) => {
+      deliveries = assignmentRows.map(({ assignment, giver, receiverName, emailLog, whatsappLog }) => {
         const latestFor = (channel: "email" | "whatsapp") => {
           const log = channel === "email" ? emailLog : whatsappLog;
           const status = log?.status;
           if (status === "pending" && log?.error?.startsWith("outcome_unknown:")) return "unknown" as const;
           return status === "sent" || status === "pending" || status === "delivered" || status === "failed" || status === "read" ? status : null;
         };
-        const rawChannel = giver?.preferredChannel ?? giverIsland?.preferredChannel ?? null;
+        const rawChannel = giver.preferredChannel;
         const channel = rawChannel === "manual" ? null : rawChannel;
-        const email = giver?.email ?? giverIsland?.representativeEmail ?? null;
-        const phone = giver?.phone ?? giverIsland?.representativePhone ?? null;
+        const email = giver.email;
+        const phone = giver.phone;
         const usesEmail = channel === "email" || channel === "both";
         const usesWhatsapp = channel === "whatsapp" || channel === "both";
         return {
           id: assignment.id,
-          name: giver?.name ?? `${giverIsland!.name} · ${giverIsland!.representativeName}`,
-          giverKind: giver ? "participant" as const : "familyIsland" as const,
+          name: giver.name,
+          kind: assignment.kind,
+          receiverName,
           preferredChannel: channel,
           emailStatus: usesEmail ? (email ? latestFor("email") ?? "pending" as const : "missing" as const) : "skipped" as const,
           whatsappStatus: usesWhatsapp ? (phone ? latestFor("whatsapp") ?? "pending" as const : "missing" as const) : "skipped" as const,

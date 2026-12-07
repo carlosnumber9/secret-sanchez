@@ -11,6 +11,7 @@ type Input = {
   name: string;
   revealUrl: string;
   safeDelivery?: boolean;
+  kind?: "adult" | "baby";
 };
 
 export type EmailDelivery = {

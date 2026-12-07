@@ -55,7 +55,7 @@ export const stages = [
 ] as const;
 export const editableFields = [
   "name", "email", "phone", "color", "description", "familyIslandId", "sortOrder", "isBaby", "preferredChannel",
-  "enabled", "canGive", "canReceive", "representativeParticipantId", "noSameIsland", "exclusions", "layout"
+  "enabled", "canGive", "canReceive", "canGiveToBabies", "noSameIsland", "exclusions", "layout"
 ] as const;
 
 export const diagnosticCodes = [

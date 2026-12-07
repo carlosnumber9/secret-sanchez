@@ -47,7 +47,8 @@ export default function DrawGenerator({ editionId, participantCount }: Props) {
         <Gift size={42} />
       </div>
       <div className="draw-generator__content">
-        <h2>Repartir amigo invisible</h2>
+        <h2>Realizar reparto</h2>
+        <p>Se generarán conjuntamente las asignaciones adultas y, si hay bebés, dos regalos para cada bebé de personas adultas de unidades distintas. Generar el reparto no envía mensajes; los envíos se preparan y confirman por separado.</p>
         <p role="status" aria-live="polite">{message}</p>
         <p className="draw-generator__count">{participantCount} participantes activos preparados</p>
       </div>
@@ -60,7 +61,7 @@ export default function DrawGenerator({ editionId, participantCount }: Props) {
           onClick={generateDraw}
         >
           <Gift size={22} />
-          {state === "loading" ? "Repartiendo..." : "Repartir amigo invisible"}
+          {state === "loading" ? "Repartiendo..." : "Realizar reparto"}
         </Button>
         {state === "done" && (
           <a

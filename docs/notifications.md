@@ -4,8 +4,8 @@
 
 Cada entrega usa `email`, `whatsapp` o `both`, configurado en la edición. `manual` se conserva únicamente como valor legacy del enum y no se ofrece ni se genera.
 
-- Una asignación personal usa el contacto congelado del adulto regalador.
-- Una asignación de bebé usa el contacto congelado del representante de la unidad.
+- Toda asignación usa el contacto congelado del adulto regalador, tanto para un regalo adulto como infantil.
+- Una persona que participa en ambos repartos tiene dos encargos diferenciados, con seguimiento y enlaces propios.
 - Un bebé no tiene contacto ni canal propio.
 - En Production todos los envíos usan los contactos guardados en los snapshots del sorteo. En cualquier entorno no productivo, todas las ediciones redirigen email a `NOTIFICATION_TEST_EMAIL` y WhatsApp a `KAPSO_TEST_RECIPIENT_PHONE`; no se usa el email del administrador ni los contactos de participantes.
 
@@ -23,10 +23,13 @@ El webhook `/api/webhooks/kapso` verifica `X-Webhook-Signature` con HMAC SHA-256
 
 `emails/reveal-resend.html` y `emails/reveal-resend.txt` son las plantillas activas de Gmail. Conservan su nombre histórico, pero no requieren Resend ni un ID de plantilla. El adapter de Vercel incluye ambos archivos en la función; `renderEmail` los carga, escapa las variables HTML y conserva el enlace completo con su fragmento.
 
-Las variables son `PARTICIPANT_NAME` (regalador o representante, nunca receptor), `REVEAL_URL` y `DELIVERY_NOTE`. Los envíos no productivos se marcan `[ENTORNO SEGURO]` y la interfaz identifica explícitamente que se usan destinatarios seguros configurados, no el administrador. La preparación de enlaces manuales mantiene la misma marca de entorno, pero no cambia el destino del enlace. La plantilla conserva crema, rojo, dorado y el icono público de la app, con versión de texto y enlace alternativo al botón. No incluye píxeles ni redirecciones de seguimiento.
+Las variables son `PARTICIPANT_NAME` (regalador, nunca receptor), `REVEAL_URL` y `DELIVERY_NOTE`. Los envíos no productivos se marcan `[ENTORNO SEGURO]` y la interfaz identifica explícitamente que se usan destinatarios seguros configurados, no el administrador. La preparación de enlaces manuales mantiene la misma marca de entorno, pero no cambia el destino del enlace. La plantilla conserva crema, rojo, dorado y el icono público de la app, con versión de texto y enlace alternativo al botón. No incluye píxeles ni redirecciones de seguimiento.
+
+El asunto y la nota del correo distinguen el encargo adulto del regalo para bebé sin adelantar el receptor. La pantalla de revelación también identifica el tipo de encargo antes de abrirlo. La plantilla aprobada de WhatsApp conserva sus dos parámetros existentes.
 
 ## Lotes, reenvíos y estado global
 
+- «Realizar reparto» no envía mensajes. El organizador inicia el envío posteriormente con confirmación explícita desde el panel.
 - Cada petición deriva una clave idempotente por asignación y canal.
 - `pending` procesa intentos nuevos o pendientes.
 - `failed` reintenta fallos.

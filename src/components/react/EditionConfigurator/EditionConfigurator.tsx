@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import "./EditionConfigurator.css";
 
 type DeliveryChannel = "email" | "whatsapp" | "both" | null;
-type Island = { id: string; name: string; color: string | null; enabled: boolean; representativeParticipantId: string | null };
+type Island = { id: string; name: string; color: string | null; enabled: boolean };
 type Person = {
   id: string;
   islandId: string;
@@ -15,6 +15,7 @@ type Person = {
   enabled: boolean;
   canGive: boolean;
   canReceive: boolean;
+  canGiveToBabies: boolean;
   isBaby: boolean;
   preferredChannel: DeliveryChannel;
   hasEmail: boolean;
@@ -60,7 +61,9 @@ export default function EditionConfigurator({ editionId, initialIslands, initial
   const babies = enabledPeople.filter((person) => person.isBaby);
   const giverCount = adults.filter((person) => person.canGive).length;
   const receiverCount = adults.filter((person) => person.canReceive).length;
-  const preparedIslandCount = islands.filter((island) => island.enabled && island.representativeParticipantId).length;
+  const babyGiverCount = adults.filter((person) => person.canGiveToBabies).length;
+  const expectedBabyGiverCount = babies.length * 2;
+  const enabledIslandCount = islands.filter((island) => island.enabled).length;
 
   async function patch(key: string, url: string, body: unknown) {
     if (pendingRef.current.has(key)) return false;
@@ -97,12 +100,12 @@ export default function EditionConfigurator({ editionId, initialIslands, initial
     if (pendingRef.current.has(`person:${person.id}`)) return;
     browserDebug("action.started", { component: "EditionConfigurator", action: "changePerson" });
     const next = { ...person, ...changes };
-    if (next.enabled && !next.isBaby && !next.canGive && !next.canReceive) {
-      setMessage("Una persona adulta activa debe regalar, recibir o ambas cosas.");
+    if (next.enabled && !next.isBaby && !next.canGive && !next.canReceive && !next.canGiveToBabies) {
+      setMessage("Una persona adulta activa debe tener al menos un rol de regalo o recepción.");
       return;
     }
     const body = Object.fromEntries(
-      (["enabled", "canGive", "canReceive", "preferredChannel"] as const)
+      (["enabled", "canGive", "canReceive", "canGiveToBabies", "preferredChannel"] as const)
         .filter(key => next[key] !== person[key]).map(key => [key, next[key]])
     );
     if (!Object.keys(body).length) return;
@@ -118,31 +121,22 @@ export default function EditionConfigurator({ editionId, initialIslands, initial
       <span>{babies.length} bebés</span>
       <span>{giverCount} regaladores</span>
       <span>{receiverCount} receptores adultos</span>
-      <span>{preparedIslandCount}/{islands.filter((island) => island.enabled).length} unidades preparadas</span>
+      <span>{enabledIslandCount} unidades activas</span>
+      <span>{babyGiverCount}/{expectedBabyGiverCount} personas adultas seleccionadas para regalar a bebés</span>
       {giverCount !== receiverCount && <strong className="text-destructive">El reparto adulto está desequilibrado</strong>}
+      {babyGiverCount !== expectedBabyGiverCount && <strong className="text-destructive">Selecciona exactamente dos personas adultas por cada bebé para completar el reparto infantil.</strong>}
     </div>
+    <p>Los roles «Regala a adultos» y «Recibe de adultos» preparan el sorteo adulto. «Regala a bebés» es independiente: cada bebé necesita dos regalos, y cada persona adulta seleccionada aporta un regalo a un bebé. Los dos regalos de cada bebé proceden de unidades distintas; nadie regala a un bebé de su propia unidad.</p>
     {locked && <p>Revoca el reparto vigente para modificar esta configuración.</p>}
     {islands.map((island) => {
       const islandDisabled = !island.enabled;
       const members = peopleByIsland.get(island.id) ?? [];
       const islandBusy = pending.has(`island:${island.id}`) || members.some(person => pending.has(`person:${person.id}`));
-      const islandAdults = members.filter(person => !person.isBaby && person.enabled);
       return <article className="family-editor__island" key={island.id} style={{ borderTopColor: island.color ?? "#d6a84f" }}>
         <div className="cluster cluster--actions">
           <h2>{island.name}</h2>
           <Button variant={island.enabled ? "default" : "secondary"} size="sm" disabled={locked || islandBusy} onClick={() => changeIsland(island, { enabled: !island.enabled })}>{island.enabled ? "Unidad activa" : "Unidad desactivada"}</Button>
         </div>
-        <label className="edition-configurator__representative">
-          Representante de la unidad
-          <select
-            value={island.representativeParticipantId ?? ""}
-            disabled={locked || islandBusy || islandDisabled}
-            onChange={(event) => changeIsland(island, { representativeParticipantId: event.target.value || null })}
-          >
-            <option value="">Seleccionar representante</option>
-            {islandAdults.map((person) => <option value={person.id} key={person.id}>{person.name}</option>)}
-          </select>
-        </label>
         <div className="stack">
           {members.map((person) => {
             const busy = pending.has(`person:${person.id}`) || pending.has(`island:${island.id}`);
@@ -155,8 +149,9 @@ export default function EditionConfigurator({ editionId, initialIslands, initial
                 {!person.isBaby && !person.hasEmail && !person.hasPhone && <Badge variant="outline">Sin contacto</Badge>}
               </div>
               <label><input type="checkbox" checked={person.enabled} disabled={locked || busy || islandDisabled} onChange={(event) => changePerson(person, { enabled: event.target.checked })} /> Participa</label>
-              <label><input type="checkbox" checked={person.canGive} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby} onChange={(event) => changePerson(person, { canGive: event.target.checked })} /> Regala</label>
-              <label><input type="checkbox" checked={person.canReceive} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby} onChange={(event) => changePerson(person, { canReceive: event.target.checked })} /> Recibe</label>
+              <label><input type="checkbox" checked={person.canGive} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby} onChange={(event) => changePerson(person, { canGive: event.target.checked })} /> Regala a adultos</label>
+              <label><input type="checkbox" checked={person.canReceive} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby} onChange={(event) => changePerson(person, { canReceive: event.target.checked })} /> Recibe de adultos</label>
+              <label><input type="checkbox" checked={person.canGiveToBabies} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby} onChange={(event) => changePerson(person, { canGiveToBabies: event.target.checked })} /> Regala a bebés</label>
               <label title={!person.hasEmail ? "Añade el email en Familia" : undefined}><input type="checkbox" checked={usesEmail} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby || !person.hasEmail} onChange={(event) => changePerson(person, { preferredChannel: channelFromChecks(event.target.checked, usesWhatsapp) })} /> Email</label>
               <label title={!person.hasPhone ? "Añade el teléfono en Familia" : undefined}><input type="checkbox" checked={usesWhatsapp} disabled={locked || busy || islandDisabled || !person.enabled || person.isBaby || !person.hasPhone} onChange={(event) => changePerson(person, { preferredChannel: channelFromChecks(usesEmail, event.target.checked) })} /> WhatsApp</label>
             </div>;

@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Drizzle define el esquema operativo en `src/db/schema.ts`. `0003` introdujo ediciones, `0005` añadió bebés, representantes, unidades sorteadas y WhatsApp, y `0006` añadió el orden persistente de las personas dentro de cada unidad.
+Drizzle define el esquema operativo en `src/db/schema.ts`. `0003` introdujo ediciones, `0005` añadió bebés, el antiguo modelo de representantes y unidades sorteadas, y WhatsApp; `0006` añadió el orden persistente de las personas dentro de cada unidad. El modelo actual sustituye los representantes por aportaciones infantiles individuales.
 
 ## Familia maestra
 
@@ -26,11 +26,11 @@ Edición ordinaria con nombre libre asociada a una familia. Es independiente de 
 
 ### `edition_participants`
 
-Configuración materializada de cada familiar: `enabled`, `can_give`, `can_receive`, snapshot de `is_baby` y canal automático de la edición. Un bebé activo recibe, no regala y no tiene canal.
+Configuración materializada de cada familiar: `enabled`, `can_give` y `can_receive` para el reparto adulto, `can_give_to_babies` independiente, snapshot de `is_baby` y canal automático de la edición. Un bebé activo recibe, no regala en ninguna capa y no tiene canal.
 
 ### `edition_island_configs`
 
-Activa o desactiva una unidad y selecciona su representante adulto. La desactivación prevalece sobre la configuración individual.
+Activa o desactiva una unidad. La desactivación prevalece sobre la configuración individual. No contiene representantes.
 
 ### `draw_rules` y `exclusion_rules`
 
@@ -46,13 +46,9 @@ Intento numerado dentro de una edición. Solo uno puede estar vigente; los anter
 
 Snapshot inmutable por intento con identidad, contacto, canal, núcleo, roles y condición de bebé.
 
-### `draw_islands`
-
-Snapshot de las unidades habilitadas que pueden regalar a bebés, incluido su representante y los contactos y canales congelados para el intento.
-
 ### `assignments`
 
-Relación secreta cuyo regalador es exactamente un `draw_participant` o un `draw_island`. El receptor siempre es un participante. Existe unicidad para regalador personal, unidad regaladora y receptor, además del token cifrado y la primera apertura.
+Encargo entre dos `draw_participants`, clasificado como `adult` o `baby`. Un adulto puede tener un encargo de cada clase, pero no dos infantiles. Cada receptor adulto aparece una vez en el reparto adulto; cada bebé recibe dos encargos de adultos pertenecientes a núcleos distintos. Conserva token cifrado y primera apertura. No existen regaladores colectivos ni snapshots de unidades regaladoras.
 
 ### `notification_logs`
 
@@ -61,13 +57,15 @@ Intentos automáticos de email o WhatsApp. La copia de respaldo no crea un log d
 ## Conservación e invalidación
 
 - Revocar un reparto conserva intento, snapshots, asignaciones y logs, pero sus tokens dejan de resolver.
-- Borrar una edición elimina permanentemente `draw_editions` y, mediante las cascadas existentes, `edition_participants`, `edition_island_configs`, `draw_rules`, `exclusion_rules`, todos sus `draws`, `draw_participants`, `draw_islands`, `assignments` y `notification_logs`. Los enlaces dejan de resolver; la familia, sus núcleos, participantes, otras ediciones y la auditoría existente se conservan.
+- Borrar una edición elimina permanentemente `draw_editions` y, mediante las cascadas existentes, `edition_participants`, `edition_island_configs`, `draw_rules`, `exclusion_rules`, todos sus `draws`, `draw_participants`, `assignments` y `notification_logs`. Los enlaces dejan de resolver; la familia, sus núcleos, participantes, otras ediciones y la auditoría existente se conservan.
 - Borrar una persona elimina íntegramente todos los intentos en los que aparece.
 - Borrar un núcleo permite mover sus integrantes o borrarlos aplicando la misma cascada.
 - Los números de intento no se renumeran.
 - Las APIs públicas solo resuelven tokens de intentos no revocados.
 
 La migración `0012` elimina únicamente `draw_editions.year`, `draw_editions.kind`, el enum `edition_kind` y el índice único asociado; conserva todas las ediciones, sorteos, snapshots, tokens, logs y fechas técnicas. No renombra ni reclasifica ediciones existentes. El índice de historial se reconstruye por `family_id, created_at DESC, id DESC`. Se aplicó en Production el 7 de diciembre de 2026 tras backup cifrado, restauración local verificada y ensayo de la secuencia completa. No ejecutar `db:push` ni editar migraciones históricas.
+
+La migración `0013_individual_baby_gifts.sql` añade `can_give_to_babies` y `assignment_kind`, elimina `draw_islands`, `giver_island_id` y el campo de representante de las unidades. Antes de borrar intentos con asignaciones colectivas antiguas conserva su contador; esos intentos y sus asignaciones/logs se eliminan por cascada y sus ediciones vuelven a `ready`. Los intentos adultos sin asignaciones colectivas se conservan. Los roles infantiles nuevos empiezan desmarcados: no fusiona ediciones ni deduce selecciones de adultos a partir de sus roles anteriores. Se aplicó en Production el 8 de diciembre de 2026 tras backup cifrado y ensayo; no se borraron intentos porque el destino no contenía asignaciones colectivas.
 
 ## Migraciones
 
@@ -81,4 +79,4 @@ El registro interno `ATTEMPT_COUNTER` en `draw_rules` conserva `config.lastUsed`
 
 `request_rate_limits` contiene HMAC de dirección/categoría, ventana, intentos y caducidad; no direcciones en claro. `audit_events` contiene eventos e identificadores que sobreviven al borrado de los datos de aplicación, sin contactos, secretos ni texto libre. Ambas habilitan RLS y revocan grants públicos en sus migraciones. La app detecta su ausencia y declara la limitación; no las crea automáticamente.
 
-Las migraciones `0008` a `0012` están aplicadas en Production. Esta operación no reescribió migraciones históricas; las migraciones futuras siguen requiriendo destino explícito, autorización y backup verificado.
+Las migraciones hasta `0013` están aplicadas en Production. Las operaciones no reescribieron migraciones históricas; las migraciones futuras siguen requiriendo destino explícito, autorización y backup verificado.

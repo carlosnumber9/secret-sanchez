@@ -7,6 +7,7 @@ export type GenerateDrawResult = { ok: true; assignments: AssignmentResult[] } |
 export function generateDraw(participants: DrawParticipant[], config: DrawRuleConfig): GenerateDrawResult {
   const givers = participants.filter((p) => p.active && p.canGive);
   const receivers = participants.filter((p) => p.active && p.canReceive);
+  if (givers.length === 0 && receivers.length === 0) return { ok: true, assignments: [] };
   if (givers.length < 2) return { ok: false, message: "Hace falta al menos dos personas activas para repartir." };
   if (givers.length !== receivers.length) return { ok: false, message: "El número de personas que pueden regalar y recibir debe coincidir." };
   if (givers.length > 500) return { ok: false, message: "El sorteo admite hasta 500 regaladores activos." };

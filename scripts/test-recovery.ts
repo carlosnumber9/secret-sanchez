@@ -35,9 +35,16 @@ try {
   const people = await source.insert(s.participants).values([1, 2].map((n) => ({ familyId: family.id, familyIslandId: island.id, name: `Synthetic ${n}`, email: `synthetic${n}@example.invalid` }))).returning();
   const [edition] = await source.insert(s.drawEditions).values({ familyId: family.id, name: "Synthetic edition", createdByAdminId: admin.id }).returning();
   const [draw] = await source.insert(s.draws).values({ editionId: edition.id, attemptNumber: 1, status: "generated" }).returning();
-  const snapshots = await source.insert(s.drawParticipants).values(people.map((person) => ({ drawId: draw.id, sourceParticipantId: person.id, name: person.name, familyIslandName: island.name, canGive: true, canReceive: true }))).returning();
+  const snapshots = await source.insert(s.drawParticipants).values(people.map((person) => ({
+    drawId: draw.id, sourceParticipantId: person.id, name: person.name, familyIslandName: island.name,
+    canGive: true, canReceive: true, canGiveToBabies: false
+  }))).returning();
   const tokenKey = randomBytes(32).toString("base64");
-  await source.insert(s.assignments).values(snapshots.map((person, i) => ({ drawId: draw.id, giverId: person.id, receiverId: snapshots[1 - i].id, revealTokenHash: String(i).repeat(64), revealTokenCiphertext: encryptRevealToken(`synthetic-token-${i}`, tokenKey), openedAt: i === 0 ? new Date(0) : null })));
+  await source.insert(s.assignments).values(snapshots.map((person, i) => ({
+    drawId: draw.id, giverId: person.id, receiverId: snapshots[1 - i].id, kind: "adult" as const,
+    revealTokenHash: String(i).repeat(64), revealTokenCiphertext: encryptRevealToken(`synthetic-token-${i}`, tokenKey),
+    openedAt: i === 0 ? new Date(0) : null
+  })));
   await source.insert(s.drawRules).values({ editionId: edition.id, type: "ATTEMPT_COUNTER", config: { lastUsed: 1 } });
   await source.insert(s.auditEvents).values({ actorAdminId: admin.id, editionId: edition.id, drawId: draw.id, event: "draw.generated" });
   const dump = execFileSync(binary("pg_dump"), ["--format=custom", "--no-owner", "--no-acl", `--dbname=${names[0]}`], { env: pgEnv, maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });

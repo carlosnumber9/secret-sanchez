@@ -27,10 +27,11 @@ export function editionView(state: Awaited<ReturnType<typeof getEditionAppState>
   return {
     edition: { id: state.edition.id, name: state.edition.name, status: state.edition.status },
     currentDraw: state.currentDraw ? { id: state.currentDraw.id, attemptNumber: state.currentDraw.attemptNumber } : null,
-    islands: state.islands.map(({ island, config }) => ({ id: island.id, name: island.name, color: island.color, enabled: config.enabled, representativeParticipantId: config.representativeParticipantId })),
+    islands: state.islands.map(({ island, config }) => ({ id: island.id, name: island.name, color: island.color, enabled: config.enabled })),
     people: state.participants.map(({ participant, config }) => ({
       id: participant.id, islandId: participant.familyIslandId, name: participant.name,
-      enabled: config.enabled, canGive: config.canGive, canReceive: config.canReceive, isBaby: config.isBaby,
+      enabled: config.enabled, canGive: config.canGive, canReceive: config.canReceive,
+      canGiveToBabies: config.canGiveToBabies, isBaby: config.isBaby,
       preferredChannel: config.preferredChannel === "manual" ? null : config.preferredChannel,
       hasEmail: Boolean(participant.email), hasPhone: Boolean(participant.phone)
     })),

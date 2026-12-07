@@ -1,5 +1,5 @@
 import { debugFetch } from "./browser-debug";
-export type RevealPreparation = { giverName: string; giverKind: "participant" | "familyIsland"; giverIslandName: string | null; alreadyOpened: boolean };
+export type RevealPreparation = { giverName: string; kind: "adult" | "baby"; alreadyOpened: boolean };
 type RevealReceiver = { receiverName: string };
 
 export class RevealRequestError extends Error {
@@ -15,8 +15,8 @@ export async function requestReveal(phase: "resolve" | "open", token: string, si
   const payload = await response.json().catch(() => null) as { ok?: boolean; data?: Record<string, unknown> } | null;
   const data = payload?.data;
   const valid = phase === "open" ? typeof data?.receiverName === "string" :
-    typeof data?.giverName === "string" && ["participant", "familyIsland"].includes(String(data.giverKind)) &&
-    (data.giverIslandName === null || typeof data.giverIslandName === "string") && typeof data.alreadyOpened === "boolean";
+    typeof data?.giverName === "string" && ["adult", "baby"].includes(String(data.kind)) &&
+    typeof data.alreadyOpened === "boolean";
   if (!response.ok || !payload?.ok || !valid) throw new RevealRequestError("No se pudo conectar. Puedes volver a intentarlo.");
   return data as RevealPreparation | RevealReceiver;
 }

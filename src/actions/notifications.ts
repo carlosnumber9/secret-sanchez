@@ -62,13 +62,13 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
       ? (message: Parameters<typeof sendEmailNotification>[0]) => sendEmailNotification(message, pooledEmail, false)
       : transports.email;
     try {
-      await mapConcurrent(batch, 2, async ({ row: { assignment, giver, giverIsland }, deliveryChannel }) => observe("notification.delivery", { assignmentId: assignment.id, channel: deliveryChannel }, async () => {
+      await mapConcurrent(batch, 2, async ({ row: { assignment, giver, kind }, deliveryChannel }) => observe("notification.delivery", { assignmentId: assignment.id, channel: deliveryChannel }, async () => {
         if (retryAfterSeconds) { skipped++; logger.info("notification.job", { result: "skipped", reason: "cooldown" }); return; }
         if (!assignment.revealTokenCiphertext) { skipped++; logger.info("notification.job", { result: "skipped", reason: "missing_ciphertext" }); return; }
-        const name = giver?.name ?? giverIsland?.representativeName ?? "Familia";
+        const name = giver.name;
         const recipient = deliveryChannel === "email"
-          ? (safeDelivery ? env.notificationTestEmail : giver?.email ?? giverIsland?.representativeEmail)
-          : (safeDelivery ? env.kapsoTestRecipientPhone : giver?.phone ?? giverIsland?.representativePhone);
+          ? (safeDelivery ? env.notificationTestEmail : giver.email)
+          : (safeDelivery ? env.kapsoTestRecipientPhone : giver.phone);
         if (!recipient) { failed++; logger.warn("notification.job", { result: "rejected", reason: "missing_contact" }); return; }
         const attemptKey = buildNotificationAttemptKey(input.idempotencyKey, assignment.id, deliveryChannel);
         const log = await claimNotificationAttempt({ assignmentId: assignment.id, channel: deliveryChannel, recipient, mode: input.mode, idempotencyKey: attemptKey });
@@ -89,7 +89,7 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
           const revealUrl = buildRevealUrl(appUrl, decryptRevealToken(assignment.revealTokenCiphertext));
           addLogFields({ stage: "provider" });
           const result = deliveryChannel === "email"
-            ? await emailTransport({ to: log.recipient, name, revealUrl, safeDelivery })
+            ? await emailTransport({ to: log.recipient, name, revealUrl, safeDelivery, kind })
             : await transports.whatsapp({ phone: log.recipient, name, revealUrl });
           if (!result.ok) {
             logger.warn("notification.job", { result: "rejected", reason: "provider_rejected" });
@@ -153,10 +153,8 @@ export async function prepareManualDelivery(input: { adminId: string; assignment
       editionId: row.edition.id,
       drawId: row.draw.id,
       assignmentId: row.assignment.id,
-      assignmentType: row.giver ? "participant" : "familyIsland",
-      participantId: row.giver?.sourceParticipantId,
-      islandId: row.giverIsland?.sourceFamilyIslandId,
-      representativeParticipantId: row.giverIsland?.representativeSourceParticipantId
+      assignmentType: row.assignment.kind,
+      participantId: row.giver?.sourceParticipantId
     });
     return { revealUrl: buildRevealUrl(getEnv().appUrl, token), safeDelivery: getEnv().environment !== "production" };
 

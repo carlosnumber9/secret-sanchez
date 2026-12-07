@@ -7,7 +7,6 @@ import { tracedTransaction } from "@/db/client";
 import {
   assignments,
   drawEditions,
-  drawIslands,
   drawParticipants,
   drawRules,
   draws,
@@ -46,6 +45,7 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
         islandEnabled: row.islandConfig.enabled,
         canGive: row.config.canGive,
         canReceive: row.config.canReceive,
+        canGiveToBabies: row.config.canGiveToBabies,
         isBaby: row.config.isBaby
       }));
       logStage("validation", { participantCount: configuredRows.length });
@@ -55,33 +55,25 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
       const adults = enabled.filter(({ config }) => !config.isBaby);
       const babies = enabled.filter(({ config }) => config.isBaby);
       const adultGivers = adults.filter(({ config }) => config.canGive);
+      const babyGivers = adults.filter(({ config }) => config.canGiveToBabies);
+      if (babyGivers.length && !babies.length) {
+        throw new AppError(422, "BABY_GIVERS_WITHOUT_BABIES", "No se pueden seleccionar regaladores infantiles si la edición no tiene bebés activos.");
+      }
       const invalidAdultDelivery = adultGivers.find(({ participant, config }) => {
         const channel = config.preferredChannel;
         return !channel || ((channel === "email" || channel === "both") && !participant.email)
           || ((channel === "whatsapp" || channel === "both") && (!participant.phone || !participantPhoneIsValid(participant.phone)));
       });
       if (invalidAdultDelivery) throw new AppError(422, "MISSING_DELIVERY_CONTACT", `Revisa los canales y contactos de ${invalidAdultDelivery.participant.name}.`);
-
-      const enabledIslandRows = [...new Map(enabled.map(({ island, islandConfig }) => [island.id, { island, islandConfig }])).values()];
-      const adultById = new Map(adults.map(row => [row.participant.id, row]));
-      const preparedIslands = enabledIslandRows.map(({ island, islandConfig }) => ({
-        island,
-        islandConfig,
-        representative: adultById.get(islandConfig.representativeParticipantId ?? "")?.participant.familyIslandId === island.id
-          ? adultById.get(islandConfig.representativeParticipantId ?? "") : undefined
-      }));
-      if (babies.length && preparedIslands.some(({ representative }) => !representative)) {
-        throw new AppError(422, "MISSING_ISLAND_REPRESENTATIVE", "Todas las unidades activas necesitan un representante adulto activo para repartir a bebés.");
-      }
-      const invalidRepresentative = preparedIslands.find(({ representative }) => {
-        if (!representative) return false;
-        const channel = representative.config.preferredChannel;
-        return !channel || ((channel === "email" || channel === "both") && !representative.participant.email)
-          || ((channel === "whatsapp" || channel === "both") && (!representative.participant.phone || !participantPhoneIsValid(representative.participant.phone)));
+      const invalidBabyGiverDelivery = babyGivers.find(({ participant, config }) => {
+        const channel = config.preferredChannel;
+        return !channel || ((channel === "email" || channel === "both") && !participant.email)
+          || ((channel === "whatsapp" || channel === "both") && (!participant.phone || !participantPhoneIsValid(participant.phone)));
       });
-      if (babies.length && invalidRepresentative) throw new AppError(422, "INVALID_REPRESENTATIVE_CONTACT", `Revisa los canales y contactos del representante de ${invalidRepresentative.island.name}.`);
+      if (invalidBabyGiverDelivery) throw new AppError(422, "MISSING_DELIVERY_CONTACT", `Revisa los canales y contactos de ${invalidBabyGiverDelivery.participant.name}.`);
+
       const usesWhatsapp = adultGivers.some(({ config }) => config.preferredChannel === "whatsapp" || config.preferredChannel === "both")
-        || (babies.length > 0 && preparedIslands.some(({ representative }) => representative?.config.preferredChannel === "whatsapp" || representative?.config.preferredChannel === "both"));
+        || babyGivers.some(({ config }) => config.preferredChannel === "whatsapp" || config.preferredChannel === "both");
       if (usesWhatsapp) {
         const env = getEnv();
         if (!env.kapsoApiKey || !env.kapsoPhoneNumberId || !env.kapsoTemplateName || !env.kapsoTemplateLanguage || !env.kapsoWebhookSecret) {
@@ -92,7 +84,7 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
         }
       }
 
-      logStage("configuration", { participantCount: adults.length, islandCount: preparedIslands.length });
+      logStage("configuration", { participantCount: adults.length, babyGiverCount: babyGivers.length });
       const settings = await tx.query.drawEditions.findFirst({
         columns: { id: true }, where: eq(drawEditions.id, input.editionId),
         with: { rules: true, exclusions: true, draws: { columns: { attemptNumber: true }, orderBy: desc(draws.attemptNumber), limit: 1 } }
@@ -116,9 +108,12 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
       logStage("baby_generation", { participantCount: babies.length });
       const generatedBabies = generateBabyAssignments(
         babies.map(({ participant }) => ({ id: participant.id, familyIslandId: participant.familyIslandId })),
-        preparedIslands.filter(({ representative }) => representative).map(({ island }) => ({ id: island.id }))
+        babyGivers.map(({ participant }) => ({ id: participant.id, familyIslandId: participant.familyIslandId }))
       );
       if (!generatedBabies.ok) throw new AppError(422, "BABY_DRAW_IMPOSSIBLE", generatedBabies.message);
+      if (!generatedAdults.assignments.length && !generatedBabies.assignments.length) {
+        throw new AppError(422, "EMPTY_DRAW", "Activa al menos una persona para realizar el sorteo.");
+      }
 
       const persistedCounter = rules.filter((rule) => rule.type === "ATTEMPT_COUNTER").reduce((highest, rule) => {
         const value = (rule.config as { lastUsed?: unknown })?.lastUsed;
@@ -144,20 +139,10 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
         isBaby: config.isBaby,
         familyIslandName: island.name,
         canGive: config.canGive,
-        canReceive: config.canReceive
+        canReceive: config.canReceive,
+        canGiveToBabies: config.canGiveToBabies
       }))).returning();
       const snapshotBySource = new Map(snapshots.map((snapshot) => [snapshot.sourceParticipantId, snapshot.id]));
-      const islandSnapshots = babies.length ? await tx.insert(drawIslands).values(preparedIslands.map(({ island, representative }) => ({
-        drawId: draw.id,
-        sourceFamilyIslandId: island.id,
-        name: island.name,
-        representativeSourceParticipantId: representative!.participant.id,
-        representativeName: representative!.participant.name,
-        representativeEmail: representative!.participant.email,
-        representativePhone: representative!.participant.phone,
-        preferredChannel: representative!.config.preferredChannel!
-      }))).returning() : [];
-      const islandSnapshotBySource = new Map(islandSnapshots.map((snapshot) => [snapshot.sourceFamilyIslandId, snapshot.id]));
       const encryptionKey = getEnv().revealTokenEncryptionKey;
       const personalValues = generatedAdults.assignments.map((assignment) => {
         const token = createRevealToken();
@@ -165,6 +150,7 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
           drawId: draw.id,
           giverId: snapshotBySource.get(assignment.giverId)!,
           receiverId: snapshotBySource.get(assignment.receiverId)!,
+          kind: "adult" as const,
           revealTokenHash: hashRevealToken(token),
           revealTokenCiphertext: encryptRevealToken(token, encryptionKey)
         };
@@ -173,9 +159,9 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
         const token = createRevealToken();
         return {
           drawId: draw.id,
-          giverId: null,
-          giverIslandId: islandSnapshotBySource.get(assignment.giverIslandId)!,
+          giverId: snapshotBySource.get(assignment.giverId)!,
           receiverId: snapshotBySource.get(assignment.receiverId)!,
+          kind: "baby" as const,
           revealTokenHash: hashRevealToken(token),
           revealTokenCiphertext: encryptRevealToken(token, encryptionKey)
         };
@@ -211,6 +197,7 @@ export async function revokeEditionDraw(input: { adminId: string; editionId: str
         .where(eq(draws.id, input.drawId)).returning();
       await tx.update(editionParticipants).set({
         isBaby: participants.isBaby, canGive: sql`not ${participants.isBaby}`, canReceive: true,
+        canGiveToBabies: false,
         preferredChannel: sql`case when ${participants.isBaby} or ${participants.preferredChannel} = 'manual' then null else ${participants.preferredChannel} end`,
         updatedAt: new Date()
       }).from(participants).where(and(

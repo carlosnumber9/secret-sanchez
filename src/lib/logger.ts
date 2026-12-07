@@ -16,7 +16,7 @@ const providerId: Rule<string> = (v) => typeof v === "string" && /^(?:[0-9a-f-]{
 const statuses = ["ready", "drawn", "archived", "draft", "generated", "locked", "sent", "revoked", "pending", "delivered", "failed", "opened", "read", "manual"] as const;
 const fieldRules = {
   familyId: uuid, editionId: uuid, drawId: uuid, assignmentId: uuid, participantId: uuid, islandId: uuid,
-  entityId: uuid, representativeParticipantId: uuid, notificationId: uuid, batchId: uuid, targetIslandId: uuid,
+  entityId: uuid, notificationId: uuid, batchId: uuid, targetIslandId: uuid,
   providerMessageId: providerId, durationMs: number, status: (v: unknown) => number(v) ?? choice(statuses)(v),
   previousStatus: choice(statuses), nextStatus: choice(statuses), reason: (v: unknown) => choice(reasons)(v) ?? code(v),
   stage: choice(stages), transactionStage: choice(["work", "commit"]), authStage: choice(stages), channel: choice(["email", "whatsapp", "manual", "both"]), provider: choice(["gmail", "resend", "kapso", "supabase"]),
@@ -25,7 +25,7 @@ const fieldRules = {
   mode: choice(["pending", "failed", "force"]), scope: choice(["all", "selected"]), kind: choice(["island", "participant"]),
   view: choice(["configuration", "draw", "deliveries", "history", "census"]), strategy: choice(["move", "cascade"]),
   bucket: choice(["login", "logout", "reveal", "admin"]), table: choice(["audit_events", "request_rate_limits"]),
-  assignmentType: choice(["participant", "familyIsland"]),
+  assignmentType: choice(["adult", "baby"]),
   auditEvent: choice(["draw.generated", "draw.revoked", "assignment.link_copied", "notifications.requested"]),
   changedFields: (v: unknown): string[] | undefined => Array.isArray(v) ? v.slice(0, 20).flatMap((key) => choice(editableFields)(key) ?? []) : undefined,
   participantCount: number, islandCount: number, editionCount: number, assignmentCount: number, adultAssignmentCount: number,
@@ -33,10 +33,11 @@ const fieldRules = {
   affectedDraws: number, affectedAssignments: number, affectedNotifications: number, openedCount: number, rowCount: number,
   createdCount: number, updatedCount: number, deletedCount: number, sent: number, failed: number, skipped: number, unknown: number,
   cursor: number, nextCursor: number, processed: number, total: number, retryAfterSeconds: number, httpStatus: number,
+  babyGiverCount: number,
   suppressedCount: number, byteLimit: number,
   persisted: boolean, distributed: boolean, available: boolean, allowed: boolean, alreadyOpened: boolean, firstOpen: boolean,
   allCovered: boolean, safeDelivery: boolean, noSameIsland: boolean, enabled: boolean, canGive: boolean,
-  canReceive: boolean, isBaby: boolean, hasEmail: boolean, hasPhone: boolean, transactionPending: boolean, truncated: boolean
+  canReceive: boolean, canGiveToBabies: boolean, isBaby: boolean, hasEmail: boolean, hasPhone: boolean, transactionPending: boolean, truncated: boolean
 } as const;
 export type LogFields = { [K in keyof typeof fieldRules]?: ReturnType<typeof fieldRules[K]> | null };
 export type Actor =

@@ -1,6 +1,6 @@
 # Estado actual
 
-Última revisión documental: **7 de diciembre de 2026**.
+Última revisión documental: **8 de diciembre de 2026**.
 
 ## Implementado en código
 
@@ -9,7 +9,8 @@
 - Historial de ediciones en `/`, censo permanente en `/familia` y configuración, reparto y envíos por edición.
 - Borrado permanente de cualquier edición desde la papelera de su tarjeta, con confirmación y actualización del listado sin recarga. Elimina configuración e histórico e invalida enlaces, conservando censo, otras ediciones y auditoría; explicado también en `/ayuda`.
 - Guardado inmediato del censo familiar por acción, con contactos al perder foco y nombres mediante tick. Peticiones serializadas, revisión de concurrencia y actualización transaccional exclusiva de diferencias; sin botón de guardado global.
-- Adultos con roles por edición; bebés receptores sin contacto y representantes de núcleos.
+- Adultos con roles independientes para regalar/recibir entre adultos y regalar a bebés; dos regalos por bebé desde dos núcleos distintos, nunca el propio. Sin representantes.
+- Un botón genera ambos repartos atómicamente; el envío requiere una acción posterior confirmada. La tabla administrativa precarga los receptores y permite mostrarlos individualmente mediante un ojo; la ocultación es solo visual.
 - Reglas editables: evitar mismo núcleo y exclusiones dirigidas. Configuración bloqueada con intento vigente o edición archivada.
 - Emparejamiento bipartito acotado, validación independiente y generación transaccional con un único intento vigente.
 - Revocación, snapshots y contador de intentos conservado incluso al borrar el histórico.
@@ -24,6 +25,8 @@
 - CI con Node 22, PostgreSQL 17 efímero, unitarias, integración, build, comprobación de schema y auditoría de dependencias.
 
 ## Estado de migraciones de Production
+
+El 8 de diciembre de 2026 se aplicó `0013_individual_baby_gifts.sql`, tras backup cifrado, restauración local exacta y ensayo. Se retiraron los representantes y las unidades regaladoras. Como no existían asignaciones colectivas en el destino, se conservaron las tres ediciones, tres intentos, doce asignaciones y cuarenta y un registros de notificación. El censo, los contactos y las configuraciones existentes se conservaron; el nuevo rol infantil empieza desmarcado y no se fusionaron ediciones. El journal tiene catorce entradas; RLS y ausencia de grants públicos se verificaron. No se generaron repartos ni enviaron mensajes reales durante la operación.
 
 El 7 de diciembre de 2026 se aplicaron en Production las migraciones `0008`–`0012` después de crear un backup cifrado y verificar una restauración local exacta. La restauración y el ensayo de las cinco migraciones se realizaron sobre una copia aislada; la conexión de trabajo local se limitó a la base sintética. La autorización para esta operación fue independiente de la actualización de mantenimiento anterior.
 
