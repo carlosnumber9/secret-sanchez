@@ -7,7 +7,9 @@ Cada entrega usa `email`, `whatsapp` o `both`, configurado en la edición. `manu
 - Una asignación personal usa el contacto congelado del adulto regalador.
 - Una asignación de bebé usa el contacto congelado del representante de la unidad.
 - Un bebé no tiene contacto ni canal propio.
-- Una edición de prueba redirige el email al correo de acceso del administrador que ejecuta el envío y WhatsApp a `KAPSO_TEST_RECIPIENT_PHONE`.
+- En Production todos los envíos usan los contactos guardados en los snapshots del sorteo. En cualquier entorno no productivo, todas las ediciones redirigen email a `NOTIFICATION_TEST_EMAIL` y WhatsApp a `KAPSO_TEST_RECIPIENT_PHONE`; no se usa el email del administrador ni los contactos de participantes.
+
+Cambiar un contacto en Familia no altera un sorteo ya generado: sus destinatarios permanecen congelados en los snapshots. Para usar contactos actualizados hay que revocar el intento vigente y generar un sorteo nuevo; al hacerlo, los enlaces del intento anterior quedan invalidados.
 
 ## Email y WhatsApp
 
@@ -21,7 +23,7 @@ El webhook `/api/webhooks/kapso` verifica `X-Webhook-Signature` con HMAC SHA-256
 
 `emails/reveal-resend.html` y `emails/reveal-resend.txt` son las plantillas activas de Gmail. Conservan su nombre histórico, pero no requieren Resend ni un ID de plantilla. El adapter de Vercel incluye ambos archivos en la función; `renderEmail` los carga, escapa las variables HTML y conserva el enlace completo con su fragmento.
 
-Las variables son `PARTICIPANT_NAME` (regalador o representante, nunca receptor), `REVEAL_URL` y `DELIVERY_NOTE`. Las pruebas añaden `[PRUEBA]` al asunto y al texto y muestran un aviso visible de redirección al administrador. La plantilla conserva crema, rojo, dorado y el icono público de la app, con versión de texto y enlace alternativo al botón. No incluye píxeles ni redirecciones de seguimiento.
+Las variables son `PARTICIPANT_NAME` (regalador o representante, nunca receptor), `REVEAL_URL` y `DELIVERY_NOTE`. Los envíos no productivos se marcan `[ENTORNO SEGURO]` y la interfaz identifica explícitamente que se usan destinatarios seguros configurados, no el administrador. La preparación de enlaces manuales mantiene la misma marca de entorno, pero no cambia el destino del enlace. La plantilla conserva crema, rojo, dorado y el icono público de la app, con versión de texto y enlace alternativo al botón. No incluye píxeles ni redirecciones de seguimiento.
 
 ## Lotes, reenvíos y estado global
 

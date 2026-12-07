@@ -17,8 +17,6 @@ type Props = {
 export default function EditionCreateForm({ familyId, initiallyOpen = false }: Props) {
   useBrowserDebug("EditionCreateForm");
   const [name, setName] = useState("");
-  const [year, setYear] = useState(new Date().getFullYear() + 1);
-  const [kind, setKind] = useState<"test" | "final">("test");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -51,7 +49,7 @@ export default function EditionCreateForm({ familyId, initiallyOpen = false }: P
       const response = await debugFetch("/api/admin/editions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ familyId, name, year, kind })
+        body: JSON.stringify({ familyId, name })
       });
       const payload = await response.json() as { ok: boolean; message?: string; data?: { id: string } };
       if (!completion.isCurrent()) return;
@@ -80,22 +78,13 @@ export default function EditionCreateForm({ familyId, initiallyOpen = false }: P
             className="h-10"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Ej. Prueba de agosto"
+            placeholder="Ej. Reyes en familia"
             required
             minLength={2}
             maxLength={180}
             disabled={busy}
           />
         </label>
-        <label className="form-field">
-          Año
-          <Input className="h-10" type="number" min={2020} max={2100} value={year} onChange={(event) => setYear(Number(event.target.value))} required disabled={busy} />
-        </label>
-        <fieldset className="edition-create-form__kind" disabled={busy}>
-          <legend>Tipo de edición</legend>
-          <label><input type="radio" name="kind" checked={kind === "test"} onChange={() => setKind("test")} /> <span><strong>Prueba</strong><small>Los emails se redirigen a tu correo de acceso.</small></span></label>
-          <label><input type="radio" name="kind" checked={kind === "final"} onChange={() => setKind("final")} /> <span><strong>Definitiva</strong><small>Usa los contactos reales.</small></span></label>
-        </fieldset>
         <Button className="min-h-10 w-full" size="lg" type="submit" disabled={busy || name.trim().length < 2}>{busy ? "Creando…" : "Crear edición"}</Button>
         {message && <p className="edition-create-form__status" role="status">{message}</p>}
       </form>

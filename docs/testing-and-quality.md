@@ -51,7 +51,7 @@ Las pruebas del sorteo deben repetir generaciones y validar invariantes, no afir
 ### Integración
 
 - Queries contra una base aislada.
-- Gmail: remitente configurado, plantilla HTML/texto, redirección de pruebas y destinatarios definitivos con transportes controlados.
+- Email y WhatsApp: Production entrega a los contactos congelados en snapshots; todo entorno no productivo redirige cada canal a su destinatario seguro configurado. Cubrir destinos guardados distintos del destino seguro y fallo cerrado cuando falta el correspondiente destinatario.
 - SMTP local: aceptación, rechazos temporales/permanentes, cancelación del socket antes de confirmación y ausencia de recuperación automática de resultados inciertos.
 - Renombrado individual bajo bloqueo de familia, revisión obsoleta, autorización y compatibilidad con el guardado del borrador.
 - Creación atómica de sorteo y asignaciones.
@@ -59,7 +59,7 @@ Las pruebas del sorteo deben repetir generaciones y validar invariantes, no afir
 - Login por contraseña y cookies de Supabase con dobles controlados.
 - Registro de notificaciones y reintentos.
 - Lectura y marcado de una revelación.
-- Borrado de ediciones en cualquier tipo y estado por administradores compartidos; cascadas de todos los intentos, enlaces invalidados, conservación del censo, otras ediciones y auditoría, reemplazo de definitiva y concurrencia con generación y una entrega en curso.
+- Creación concurrente de ediciones ordinarias, orden determinista por fecha de creación e ID, y rechazo de campos API obsoletos `kind`/`year`. Borrado en cualquier estado por administradores compartidos; cascadas de todos los intentos, enlaces invalidados, conservación del censo, otras ediciones y auditoría, y concurrencia con generación y una entrega en curso.
 
 ### End-to-end previsto
 

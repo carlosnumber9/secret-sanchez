@@ -11,7 +11,6 @@ import "./EditionHistory.css";
 type Edition = {
   id: string;
   name: string;
-  kind: "test" | "final";
   status: EditionStatus;
 };
 
@@ -70,7 +69,6 @@ export default function EditionHistory({ initialEditions, hasFamily }: { initial
         <caption className="sr-only">Listado de ediciones</caption>
         <thead><tr>
           <th scope="col">Nombre</th>
-          <th scope="col">Tipo</th>
           <th scope="col">Estado</th>
           <th scope="col"><span className="sr-only">Eliminar</span></th>
         </tr></thead>
@@ -82,7 +80,6 @@ export default function EditionHistory({ initialEditions, hasFamily }: { initial
                 <span className="edition-history__hint" aria-hidden="true"><span>Haz click para abrir</span></span>
               </a>
             </th>
-            <td>{edition.kind === "final" ? "Definitiva" : "Prueba"}</td>
             <td>{getEditionStatusLabel(edition.status)}</td>
             <td>
               <Button type="button" variant="ghost" size="icon" className="edition-history__delete" aria-label={`Eliminar edición ${edition.name}`} title={`Eliminar edición ${edition.name}`} onClick={() => confirmDeletion(edition)} disabled={busy}>
@@ -92,7 +89,7 @@ export default function EditionHistory({ initialEditions, hasFamily }: { initial
           </tr>)}
         </tbody>
       </table>}
-      {!editions.length && <Card><CardContent><div className="stack"><h2>Todavía no hay ediciones</h2><p>{hasFamily ? "Crea una prueba para validar el flujo sin contactar a la familia." : "Crea primero la familia que participará en las ediciones."}</p></div></CardContent></Card>}
+      {!editions.length && <Card><CardContent><div className="stack"><h2>Todavía no hay ediciones</h2><p>{hasFamily ? "Crea una edición para preparar el sorteo de la familia." : "Crea primero la familia que participará en las ediciones."}</p></div></CardContent></Card>}
     </section>
     <CreateDialog ref={dialogRef} title="Eliminar edición" description={`Vas a eliminar permanentemente la edición «${selected?.name ?? ""}». Esta acción afecta a todos los administradores y no se puede deshacer.`} busy={busy}>
       <div className="stack">

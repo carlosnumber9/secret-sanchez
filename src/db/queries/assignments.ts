@@ -24,7 +24,7 @@ export async function getOwnedAssignment(assignmentId: string, adminId: string) 
         giver: { id: drawParticipants.id, sourceParticipantId: drawParticipants.sourceParticipantId },
         giverIsland: { id: drawIslands.id, sourceFamilyIslandId: drawIslands.sourceFamilyIslandId, representativeSourceParticipantId: drawIslands.representativeSourceParticipantId },
         draw: { id: draws.id, status: draws.status },
-        edition: { id: drawEditions.id, kind: drawEditions.kind }
+         edition: { id: drawEditions.id }
       })
       .from(assignments)
       .innerJoin(draws, eq(assignments.drawId, draws.id))

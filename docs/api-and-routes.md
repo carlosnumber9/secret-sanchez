@@ -20,7 +20,7 @@
 - Familia: `POST /api/admin/groups`, `POST /api/admin/islands`, `PATCH|DELETE /api/admin/islands/[id]`, `POST /api/admin/participants`, `PATCH|DELETE /api/admin/participants/[id]`, `PATCH /api/admin/families/[id]/layout` y `PATCH /api/admin/families/[id]/name`.
 - Impacto destructivo: `GET /api/admin/participants/[id]/deletion-impact` y `GET /api/admin/islands/[id]/deletion-impact`.
 - Ediciones: `GET|POST /api/admin/editions`, `GET|PATCH|DELETE /api/admin/editions/[id]`. La lectura devuelve el modelo de configuración, intento vigente, exposición e historial de anulaciones, sin contactos ni secretos de revelación.
-  El GET de colección devuelve `{ edition: { id, name, year, kind, status }, family: { id, name } }` por fila; la lectura individual conserva el modelo completo de configuración.
+  POST recibe `{ familyId, name }`; PATCH permite cambiar solo `{ name }`. Ambos contratos rechazan campos desconocidos como `kind` o `year`, para que clientes antiguos no interpreten de forma ambigua el comportamiento nuevo. El GET de colección devuelve `{ edition: { id, name, status }, family: { id, name } }` por fila; la lectura individual conserva el modelo completo de configuración.
 - Reglas: `PUT /api/admin/editions/[id]/rules`, con `noSameIsland` y hasta 500 pares dirigidos `exclusions`.
 - Configuración: `PATCH /api/admin/editions/[id]/islands/[islandId]` y `PATCH /api/admin/editions/[id]/participants/[participantId]`.
   El PATCH de participante acepta uno o varios de `enabled`, `canGive`, `canReceive` y `preferredChannel`; rechaza objetos vacíos o campos adicionales y valida la configuración efectiva bajo bloqueo. La interfaz envía solo la diferencia y revierte el cambio visual si el servidor lo rechaza.

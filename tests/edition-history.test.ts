@@ -5,18 +5,18 @@ import test from "node:test";
 const componentUrl = new URL("../src/components/react/EditionHistory/EditionHistory.tsx", import.meta.url);
 const stylesUrl = new URL("../src/components/react/EditionHistory/EditionHistory.css", import.meta.url);
 
-test("edition history uses a semantic table without years and separate native open and delete controls", async () => {
+test("edition history uses a semantic table with no type or year and separate native open and delete controls", async () => {
   const component = await readFile(componentUrl, "utf8");
 
   assert.match(component, /<table className="edition-history__table">/);
-  for (const column of ["Nombre", "Tipo", "Estado"]) {
+  for (const column of ["Nombre", "Estado"]) {
     assert.ok(component.includes(`<th scope="col">${column}</th>`));
   }
   assert.match(component, /<th scope="row">/);
   assert.match(component, /<a className="edition-history__link" href=\{`\/ediciones\/\$\{edition\.id\}`\}>/);
   assert.match(component, /<span className="edition-history__hint" aria-hidden="true">/);
   assert.match(component, /onClick=\{\(\) => confirmDeletion\(edition\)\}/);
-  assert.doesNotMatch(component, /edition\.year|buttonVariants|window\.location/);
+  assert.doesNotMatch(component, /edition\.(year|kind)|Tipo|Año|buttonVariants|window\.location/);
   assert.ok(component.indexOf("</a>") < component.indexOf("onClick={() => confirmDeletion(edition)}"));
 });
 

@@ -10,7 +10,7 @@ type Input = {
   to: string;
   name: string;
   revealUrl: string;
-  testMode?: boolean;
+  safeDelivery?: boolean;
 };
 
 export type EmailDelivery = {

@@ -18,7 +18,6 @@ import { listDeliveryAssignmentsForDraw } from "@/db/queries/assignments";
 import { getDrawExposure } from "@/db/queries/notifications";
 import { AppError } from "@/lib/errors";
 
-export type EditionKind = "test" | "final";
 async function getOwnedEdition(editionId: string, adminId: string) {
   const row = await db.query.drawEditions.findFirst({
     where: and(eq(drawEditions.id, editionId), registeredAdmin(adminId)),
@@ -32,19 +31,19 @@ async function getOwnedEdition(editionId: string, adminId: string) {
 export async function listOwnedEditions(adminId: string) {
   return observe("edition.list", {}, async () => {
     return db.select({
-      edition: { id: drawEditions.id, name: drawEditions.name, year: drawEditions.year, kind: drawEditions.kind, status: drawEditions.status },
+      edition: { id: drawEditions.id, name: drawEditions.name, status: drawEditions.status },
       family: { id: families.id, name: families.name }
     }).from(drawEditions)
       .innerJoin(families, eq(drawEditions.familyId, families.id))
       .where(registeredAdmin(adminId))
-      .orderBy(desc(drawEditions.year), desc(drawEditions.createdAt));
+      .orderBy(desc(drawEditions.createdAt), desc(drawEditions.id));
 
   }, r => ({ editionCount: r.length }));
 }
 
 export async function getEditionDrawPage(adminId: string, editionId: string) {
   const [state] = await db.select({
-    edition: { id: drawEditions.id, name: drawEditions.name, kind: drawEditions.kind },
+    edition: { id: drawEditions.id, name: drawEditions.name },
     currentDraw: { id: draws.id, attemptNumber: draws.attemptNumber },
     participantCount: sql<number>`case when ${draws.id} is not null then 0 else (
       select count(*)::int from edition_participants ep
@@ -59,15 +58,10 @@ export async function getEditionDrawPage(adminId: string, editionId: string) {
   return state;
 }
 
-export async function createOwnedEdition(adminId: string, input: { familyId: string; name: string; year: number; kind: EditionKind }) {
-  return observe("edition.create", { familyId: input.familyId, kind: input.kind, year: input.year }, async () => {
+export async function createOwnedEdition(adminId: string, input: { familyId: string; name: string }) {
+  return observe("edition.create", { familyId: input.familyId }, async () => {
     return tracedTransaction(async (tx) => {
       await lockOwnedFamily(tx, adminId, input.familyId);
-      if (input.kind === "final") {
-        const [existing] = await tx.select({ id: drawEditions.id }).from(drawEditions)
-          .where(and(eq(drawEditions.familyId, input.familyId), eq(drawEditions.year, input.year), eq(drawEditions.kind, "final"), ne(drawEditions.status, "archived"))).limit(1);
-        if (existing) throw new AppError(409, "FINAL_EDITION_EXISTS", "Ya existe una edición definitiva para este año.");
-      }
       const [edition] = await tx.insert(drawEditions).values({ ...input, status: "ready", createdByAdminId: adminId }).returning();
       await tx.execute(sql`insert into edition_island_configs (edition_id, family_island_id, enabled)
         select ${edition.id}::uuid, id, true from family_islands where family_id = ${input.familyId}::uuid`);
@@ -89,7 +83,7 @@ export async function createOwnedEdition(adminId: string, input: { familyId: str
   }, r => ({ editionId: r.id, nextStatus: r.status }));
 }
 
-export async function updateOwnedEdition(adminId: string, editionId: string, input: { name?: string; year?: number }) {
+export async function updateOwnedEdition(adminId: string, editionId: string, input: { name?: string }) {
   return observe("edition.update", { editionId, changedFields: Object.keys(input) }, async () => {
     return withEditableEdition(adminId, editionId, async (tx, owned) => {
       if (Object.entries(input).every(([key, value]) => owned.edition[key as keyof typeof input] === value)) return owned.edition;

@@ -16,5 +16,5 @@ const initiallyOpenCreateDialog = Astro.url.searchParams.get("crear-edicion") ==
       ? <EditionCreateForm client:load familyId={state.family.id} initiallyOpen={initiallyOpenCreateDialog} />
       : <Button href="/familia" size="large">Crear familia</Button>}
   </div>
-  <EditionHistory client:load initialEditions={state.editions.map(({ id, name, kind, status }) => ({ id, name, kind, status }))} hasFamily={Boolean(state.family)} />
+  <EditionHistory client:load initialEditions={state.editions.map(({ id, name, status }) => ({ id, name, status }))} hasFamily={Boolean(state.family)} />
 </AdminLayout>

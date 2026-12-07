@@ -22,7 +22,7 @@ Crear una persona inserta una configuración desactivada en todas las ediciones 
 
 ### `draw_editions`
 
-Edición de prueba o definitiva asociada a una familia y año. Se crea en `ready` y puede pasar a `drawn`, `sent` o `archived`. La interfaz muestra estos estados como `En preparación`, `Reparto generado`, `Correos enviados` y `Archivada`. Solo puede existir una definitiva no archivada por familia y año. El antiguo estado `draft`, heredado del modelo previo a las ediciones, se normaliza a `ready` mediante migración.
+Edición ordinaria con nombre libre asociada a una familia. Es independiente de otras ediciones y no tiene tipo, año ni regla de unicidad por año. Se crea en `ready` y puede pasar a `drawn`, `sent` o `archived`. La interfaz muestra estos estados como `En preparación`, `Reparto generado`, `Correos enviados` y `Archivada`. El antiguo estado `draft`, heredado del modelo previo a las ediciones, se normaliza a `ready` mediante migración.
 
 ### `edition_participants`
 
@@ -61,7 +61,9 @@ Intentos automáticos de email o WhatsApp. La copia de respaldo no crea un log d
 ## Conservación e invalidación
 
 - Revocar un reparto conserva intento, snapshots, asignaciones y logs, pero sus tokens dejan de resolver.
-- Borrar una edición elimina permanentemente `draw_editions` y, mediante las cascadas existentes, `edition_participants`, `edition_island_configs`, `draw_rules`, `exclusion_rules`, todos sus `draws`, `draw_participants`, `draw_islands`, `assignments` y `notification_logs`. Los enlaces dejan de resolver; la familia, sus núcleos, participantes, otras ediciones y la auditoría existente se conservan. No requiere migración. Eliminar una definitiva libera la restricción de definitiva no archivada de ese año.
+- Borrar una edición elimina permanentemente `draw_editions` y, mediante las cascadas existentes, `edition_participants`, `edition_island_configs`, `draw_rules`, `exclusion_rules`, todos sus `draws`, `draw_participants`, `draw_islands`, `assignments` y `notification_logs`. Los enlaces dejan de resolver; la familia, sus núcleos, participantes, otras ediciones y la auditoría existente se conservan.
+
+La migración `0012` elimina únicamente `draw_editions.year`, `draw_editions.kind`, el enum `edition_kind` y el índice único asociado; conserva todas las ediciones, sorteos, snapshots, tokens, logs y fechas técnicas. No renombra ni reclasifica ediciones existentes. El índice de historial se reconstruye por `family_id, created_at DESC, id DESC`. Aplicarla requiere el procedimiento operativo de respaldo y reconciliación del journal; no ejecutar `db:push` ni editar migraciones históricas.
 - Borrar una persona elimina íntegramente todos los intentos en los que aparece.
 - Borrar un núcleo permite mover sus integrantes o borrarlos aplicando la misma cascada.
 - Los números de intento no se renumeran.

@@ -41,7 +41,7 @@ export async function getAdminAppState(adminId: string, include: { census?: bool
       const row = await db.query.families.findFirst({
         where: registeredAdmin(adminId),
         orderBy: families.createdAt,
-        with: { editions: { orderBy: [desc(drawEditions.year), desc(drawEditions.createdAt)] } }
+        with: { editions: { orderBy: [desc(drawEditions.createdAt), desc(drawEditions.id)] } }
       });
       if (!row) return { family: null, group: null, islands: [], participants: [], editions: [], revision: null };
       const { editions, ...family } = row;
@@ -67,7 +67,7 @@ export async function getAdminAppState(adminId: string, include: { census?: bool
       listFamilyIslands(family.id),
       listParticipants(family.id),
       db.select().from(drawEditions).where(eq(drawEditions.familyId, family.id))
-        .orderBy(desc(drawEditions.year), desc(drawEditions.createdAt))
+        .orderBy(desc(drawEditions.createdAt), desc(drawEditions.id))
     ]);
     return { family, group: family, islands, participants: people, editions, revision: familyRevision(islands, people) };
 

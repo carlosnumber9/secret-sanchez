@@ -100,7 +100,7 @@ export default function RevealGift() {
     <div className="reveal-gift__copy">
       <p>Hola {details.giverName}</p>
       {details.giverKind === "familyIsland" && <p>Representas a la unidad {details.giverIslandName}</p>}
-      <h1>{isOpen ? details.giverKind === "familyIsland" ? "Este año vuestra unidad regala a..." : "Este año regalas a..." : "Tu Amigo Invisible de Reyes está preparado"}</h1>
+      <h1>{isOpen ? details.giverKind === "familyIsland" ? "Vuestra unidad regala a..." : "Regalas a..." : "Tu Amigo Invisible de Reyes está preparado"}</h1>
       {state.status === "error" && <p role="alert">{state.message}</p>}
       {isOpen ? <strong className="reveal-gift__name animate-pop">{state.receiverName}</strong> :
         <Button className="min-h-11 px-6" size="lg" variant="secondary" type="button" disabled={state.status === "opening"} onClick={() => void perform("open", details)}>

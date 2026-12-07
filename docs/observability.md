@@ -69,7 +69,7 @@ Las operaciones medidas producen sufijos `.started`, `.succeeded`, `.failed` y, 
 | `/api/admin/groups`, `/api/admin/islands`, `/api/admin/participants` | `family.create.*`, `island.create.*`, `participant.create.*` | IDs creados, campos y configuración operativa segura. |
 | `/api/admin/families/[id]/name`, `/layout` | `family.rename.*`, `family.draft.*`, `family.layout.*` | Revisión obsoleta o validación por código, IDs, campos y cantidades; no se registra la revisión hash. |
 | `/api/admin/islands/[id]`, `/participants/[id]` y `/deletion-impact` | `island.update.*`, `participant.update.*`, `*.deletion_impact.*`, `*.delete.*` | IDs, estrategia de movimiento/cascada, campos e impacto agregado. |
-| `/api/admin/editions` y `/[id]` | `edition.create.*`, `edition.update.*`, `edition.delete.*`, `edition.delete_failed` | Familia, edición, tipo, año y estados. El borrado registra el ID de edición y la identidad verificada, nunca su nombre ni enlaces. |
+| `/api/admin/editions` y `/[id]` | `edition.create.*`, `edition.update.*`, `edition.delete.*`, `edition.delete_failed` | Familia, edición y estados. El borrado registra el ID de edición y la identidad verificada, nunca su nombre ni enlaces. |
 | `/api/admin/editions/[id]/islands/[islandId]`, `/participants/[participantId]`, `/rules` | `edition.island.*`, `edition.participant.*`, `edition.rules.*` | IDs, representantes, roles, canal, regla de núcleo y cantidad de exclusiones. |
 | `/ediciones/[id]`, `/sorteo`, `/envios` | `edition.state.*` | Vista de configuración/sorteo/entregas, sorteo vigente y conteos obtenidos. |
 | `/api/admin/editions/[id]/draws/generate` | `draw.generation.*`, `draw.stage` | Bloqueo, validación, configuración, generación de adultos/bebés, snapshots, asignaciones y auditoría; intento, reglas y cantidades. |
@@ -124,7 +124,7 @@ Los logs son evidencia operativa, no una garantía de trazabilidad absoluta. Los
 
 Las pruebas automatizadas cubren aislamiento concurrente, estados HTTP y cabeceras, deduplicación de errores, commit/rollback, omisiones e idempotencia, proveedores simulados, webhooks firmados, identidad de logout y exclusión de secretos sintéticos. El smoke SSR comprueba el handler compilado. Las pruebas de integración usan exclusivamente PostgreSQL local `_test` y transportes controlados.
 
-Verificación manual pendiente en Vercel Preview, usando una edición de prueba y destinatarios seguros:
+Verificación manual pendiente en Vercel Preview, usando una edición y destinatarios seguros:
 
 1. Mantener `LOG_LEVEL=info`. Abrir historial/familia, configurar edición, generar sorteo y consultar entregas.
 2. Confirmar que el JSON aparece en Runtime Logs y que `X-Request-Id` permite encontrar la petición.

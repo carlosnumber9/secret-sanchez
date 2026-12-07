@@ -9,7 +9,7 @@ function escapeHtml(value: string) {
   })[character]!);
 }
 
-export function renderEmail(input: { name: string; revealUrl: string; testMode?: boolean }) {
+export function renderEmail(input: { name: string; revealUrl: string; safeDelivery?: boolean }) {
   const url = new URL(input.revealUrl);
   if (!["https:", "http:"].includes(url.protocol) || !url.hash || url.username || url.password) {
     throw new Error("Invalid reveal URL.");
@@ -21,8 +21,8 @@ export function renderEmail(input: { name: string; revealUrl: string; testMode?:
   const variables: Record<string, string> = {
     PARTICIPANT_NAME: input.name,
     REVEAL_URL: input.revealUrl,
-    DELIVERY_NOTE: input.testMode
-      ? "PRUEBA: este mensaje simula una entrega y se envía únicamente al administrador."
+    DELIVERY_NOTE: input.safeDelivery
+      ? "Entorno no productivo: este mensaje se ha redirigido al destinatario seguro configurado."
       : "Este enlace es personal. Guárdalo para volver a consultar tu reparto."
   };
   const substitute = (template: string, html: boolean) => template.replace(/\{\{\{([A-Z_]+)\}\}\}/g, (_, key: string) => {
@@ -30,8 +30,8 @@ export function renderEmail(input: { name: string; revealUrl: string; testMode?:
     return html ? escapeHtml(variables[key]) : variables[key];
   });
   return {
-    subject: `${input.testMode ? "[PRUEBA] " : ""}Tu Amigo Invisible de Reyes ya está listo`,
+    subject: `${input.safeDelivery ? "[ENTORNO SEGURO] " : ""}Tu Amigo Invisible de Reyes ya está listo`,
     html: substitute(templates.html, true),
-    text: `${input.testMode ? "[PRUEBA]\n\n" : ""}${substitute(templates.text, false)}`
+    text: `${input.safeDelivery ? "[ENTORNO SEGURO]\n\n" : ""}${substitute(templates.text, false)}`
   };
 }

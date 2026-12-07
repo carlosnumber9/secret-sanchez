@@ -34,7 +34,7 @@ Los SQL se versionan y se prueban únicamente en PostgreSQL local con datos sint
 - La documentación anterior registró `0005` y `0006` como aplicadas. Eso no prueba el estado actual del entorno; `0007` normaliza estados legacy. El operador debe reconciliar el journal antes de cualquier migración futura.
 - Prueba real autorizada de Gmail tras desplegar y configurar `GMAIL_USER` y `GMAIL_APP_PASSWORD`; no se han consultado credenciales remotas ni enviado correos reales en esta actualización.
 - Credenciales, plantilla aprobada y webhook de Kapso.
-- Una edición de prueba operativa completa, con destinatarios seguros, antes del uso definitivo.
+- Confirmar los destinatarios seguros de cada entorno no productivo antes de usarlo para validar entregas.
 
 ## Límites y decisiones pendientes
 
@@ -59,6 +59,6 @@ La copia de los esquemas de aplicación se cifró y se restauró en PostgreSQL l
 
 ## Gmail SMTP (27 de noviembre de 2026)
 
-El envío activo usa Gmail en lugar de Resend. Las plantillas HTML y texto de `emails/` están integradas y se incluyen explícitamente en la función de Vercel. El remitente es la cuenta configurada; los destinatarios de prueba siguen siendo los del administrador ejecutor en Production y el contacto seguro fuera de Production.
+El envío activo usa Gmail en lugar de Resend. Las plantillas HTML y texto de `emails/` están integradas y se incluyen explícitamente en la función de Vercel. El remitente es la cuenta configurada; Production envía a los contactos de los snapshots del sorteo y todo entorno no productivo redirige obligatoriamente a los destinatarios seguros configurados.
 
 Los rechazos SMTP `4xx` permiten reintentar tras una espera; los `5xx` quedan fallidos. Una desconexión o timeout sin confirmación conserva el intento como pendiente y el panel muestra «Resultado incierto». No se recuperan automáticamente intentos inciertos antiguos. Tras revisar el buzón del remitente, el administrador puede crear un reenvío seleccionado con una clave nueva. La migración no modifica schema, reparto ni contactos.

@@ -30,7 +30,7 @@ Estos comandos no certifican backups de Supabase, recuperación de Auth, configu
 4. Verificar la disponibilidad y retención del backup del proveedor, incluida recuperación a un proyecto aislado. Conservar aparte las claves de cifrado de los enlaces y configuración externa; restaurar tablas no restaura secretos de despliegue.
 5. En una restauración autorizada, comparar conteos e invariantes, journal, índices, restricciones, RLS y acceso del rol servidor. Comprobar Auth y UUID administrativos; mantener desactivados envíos y webhooks hasta reconciliar estados.
 6. Solo después aplicar una vez el SQL aprobado con el contexto correcto y `npm run db:migrate`. Nunca migrar en el build ni usar `db:push` como procedimiento de producción.
-7. Desplegar y comprobar health, login/logout y acceso no autorizado. Probar una edición de prueba con destinatarios seguros antes de habilitar envíos definitivos.
+7. Desplegar y comprobar health, login/logout y acceso no autorizado. En Preview, validar entregas con los destinatarios seguros configurados; Production usa siempre los contactos del snapshot.
 
 La [documentación de backups de Supabase](https://supabase.com/docs/guides/platform/backups) describe disponibilidad y recuperación según plan. [Restaurar a otro proyecto](https://supabase.com/docs/guides/platform/clone-project) requiere revisar aparte archivos Storage, funciones, ajustes de Auth y claves API: no asumir que una restauración de base replica toda la configuración. No se ha consultado ni cambiado el plan contratado del proyecto.
 
@@ -51,14 +51,14 @@ Sin `0010`, el límite es por memoria de instancia. Sin `0011`, la auditoría pe
 2. Elegir el despliegue anterior conocido en Vercel y verificar su compatibilidad con el schema y variables actuales antes de promoverlo. [Instant Rollback](https://vercel.com/docs/instant-rollback) restaura un despliegue; en esta app las migraciones son manuales y no se revierten al cambiar código.
 3. Conservar tablas, índices, auditoría y contadores aditivos. No deshabilitar RLS ni devolver grants públicos para recuperar una versión.
 4. Los campos y enums eliminados requieren una migración de reparación revisada o restauración autorizada; no hay comandos `down` automáticos. Un despliegue anterior a `0007` puede ser incompatible con estados normalizados.
-5. Volver a comprobar acceso, enlace controlado y destinatarios de prueba. No reenviar automáticamente mensajes ya aceptados o de resultado incierto.
+5. Volver a comprobar acceso, enlace controlado y destinatarios seguros del entorno no productivo. No reenviar automáticamente mensajes ya aceptados o de resultado incierto.
 
 Si se restaura una base a un punto anterior, mensajes ya entregados siguen existiendo fuera de la app y enlaces revocados podrían volver a estar vigentes. Reconciliar esos intentos antes de reabrir revelaciones o envíos. Nunca derivar tokens desde hashes; sin ciphertext y clave original debe revocarse y regenerarse bajo decisión explícita.
 
 ## Activación de proveedores pendiente
 
 - Supabase: Email/Password, signup deshabilitado, usuarios autorizados, RLS/grants efectivos y recuperación comprobada.
-- Gmail: `GMAIL_USER` y `GMAIL_APP_PASSWORD` en el entorno correcto; contraseña de aplicación independiente de la contraseña principal. Probar una entrega autorizada de edición de prueba. SMTP acredita aceptación, no entrega al buzón. El webhook de Resend se conserva solo para el histórico.
+- Gmail: `GMAIL_USER` y `GMAIL_APP_PASSWORD` en el entorno correcto; contraseña de aplicación independiente de la contraseña principal. Probar una entrega autorizada en Preview con `NOTIFICATION_TEST_EMAIL`. SMTP acredita aceptación, no entrega al buzón. El webhook de Resend se conserva solo para el histórico.
 - Kapso: credenciales, número, idioma, plantilla aprobada y webhook `/api/webhooks/kapso` con firma.
 - Vercel: runtime Node 22, `npm ci`, contextos separados y `APP_URL` del entorno. No descargar variables descifradas para documentar el inventario.
 

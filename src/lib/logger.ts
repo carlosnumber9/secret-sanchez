@@ -22,7 +22,7 @@ const fieldRules = {
   stage: choice(stages), transactionStage: choice(["work", "commit"]), authStage: choice(stages), channel: choice(["email", "whatsapp", "manual", "both"]), provider: choice(["gmail", "resend", "kapso", "supabase"]),
   smtpStatus: number, smtpCommand: choice(smtpCommands),
   operation: choice(operations), result: choice(["succeeded", "failed", "rejected", "skipped", "unknown", "accepted", "applied", "ignored", "retry"]),
-  mode: choice(["pending", "failed", "force"]), scope: choice(["all", "selected"]), kind: choice(["test", "final", "island", "participant"]),
+  mode: choice(["pending", "failed", "force"]), scope: choice(["all", "selected"]), kind: choice(["island", "participant"]),
   view: choice(["configuration", "draw", "deliveries", "history", "census"]), strategy: choice(["move", "cascade"]),
   bucket: choice(["login", "logout", "reveal", "admin"]), table: choice(["audit_events", "request_rate_limits"]),
   assignmentType: choice(["participant", "familyIsland"]),
@@ -33,9 +33,9 @@ const fieldRules = {
   affectedDraws: number, affectedAssignments: number, affectedNotifications: number, openedCount: number, rowCount: number,
   createdCount: number, updatedCount: number, deletedCount: number, sent: number, failed: number, skipped: number, unknown: number,
   cursor: number, nextCursor: number, processed: number, total: number, retryAfterSeconds: number, httpStatus: number,
-  suppressedCount: number, byteLimit: number, year: number,
+  suppressedCount: number, byteLimit: number,
   persisted: boolean, distributed: boolean, available: boolean, allowed: boolean, alreadyOpened: boolean, firstOpen: boolean,
-  allCovered: boolean, testMode: boolean, redirected: boolean, noSameIsland: boolean, enabled: boolean, canGive: boolean,
+  allCovered: boolean, safeDelivery: boolean, noSameIsland: boolean, enabled: boolean, canGive: boolean,
   canReceive: boolean, isBaby: boolean, hasEmail: boolean, hasPhone: boolean, transactionPending: boolean, truncated: boolean
 } as const;
 export type LogFields = { [K in keyof typeof fieldRules]?: ReturnType<typeof fieldRules[K]> | null };

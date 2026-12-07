@@ -40,7 +40,7 @@ test("family refresh returns a safe empty initial state using the verified admin
 
 test("edition refresh projects revoked history and excludes contact and draw secrets", () => {
   const state = {
-    edition: { id, name: "Edición", year: 2026, kind: "test", status: "ready", createdByAdminId: "private" },
+    edition: { id, name: "Edición", status: "ready", createdByAdminId: "private" },
     currentDraw: null, islands: [], participants: [], rules: [], exclusions: [],
     attempts: [{ id, status: "revoked", attemptNumber: 1, revokedAt: new Date("2026-11-28T10:00:00Z"), secret: "must-not-leak" }],
     exposure: { notifications: 0, manual: 0, opened: 0 }
@@ -48,7 +48,7 @@ test("edition refresh projects revoked history and excludes contact and draw sec
   const view = editionView(state);
   assert.equal(view.currentDraw, null);
   assert.equal(view.edition.status, "ready");
-  assert.equal(view.revokedAttempts[0].revokedAt, "2026-11-28T10:00:00.000Z");
+  assert.deepEqual(view.revokedAttempts[0], { id, attemptNumber: 1 });
   assert.ok(!JSON.stringify(view).includes("must-not-leak"));
   assert.ok(!JSON.stringify(view).includes("createdByAdminId"));
 });

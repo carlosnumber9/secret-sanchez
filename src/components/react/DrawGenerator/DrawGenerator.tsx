@@ -9,19 +9,18 @@ import "./DrawGenerator.css";
 type Props = {
   editionId: string;
   participantCount: number;
-  editionKind: "test" | "final";
 };
 
 type DrawState = "idle" | "loading" | "done" | "error";
 
-export default function DrawGenerator({ editionId, participantCount, editionKind }: Props) {
+export default function DrawGenerator({ editionId, participantCount }: Props) {
   useBrowserDebug("DrawGenerator");
   const [state, setState] = useState<DrawState>("idle");
   const [message, setMessage] = useState("Listo para repartir cuando Juan lo vea claro.");
 
   async function generateDraw() {
     browserDebug("action.started", { component: "DrawGenerator", action: "generateDraw" });
-    if (!window.confirm(`¿Confirmas el reparto de esta edición ${editionKind === "test" ? "de prueba" : "definitiva"}? Podrás revertirlo, pero los enlaces que alguien abra no pueden olvidarse.`)) {
+    if (!window.confirm("¿Confirmas el reparto de esta edición? Podrás revertirlo, pero los enlaces que alguien abra no pueden olvidarse.")) {
       return;
     }
     setState("loading");

@@ -14,7 +14,6 @@ import {
   varchar
 } from "drizzle-orm/pg-core";
 
-export const editionKind = pgEnum("edition_kind", ["test", "final"]);
 export const editionStatus = pgEnum("edition_status", ["ready", "drawn", "sent", "archived"]);
 export const drawStatus = pgEnum("draw_status", ["draft", "generated", "locked", "sent", "revoked"]);
 export const preferredChannel = pgEnum("preferred_channel", ["email", "whatsapp", "both", "manual"]);
@@ -101,17 +100,12 @@ export const drawEditions = pgTable(
       .notNull()
       .references(() => families.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 180 }).notNull(),
-    year: integer("year").notNull(),
-    kind: editionKind("kind").notNull(),
     status: editionStatus("status").default("ready").notNull(),
     createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
     ...timestamps
   },
   (table) => [
-    index("draw_editions_family_history_idx").on(table.familyId, table.year.desc().nullsFirst(), table.createdAt.desc().nullsFirst()),
-    uniqueIndex("draw_editions_one_final_per_year_idx")
-      .on(table.familyId, table.year)
-      .where(sql`${table.kind} = 'final' and ${table.status} <> 'archived'`)
+    index("draw_editions_family_history_idx").on(table.familyId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst())
   ]
 ).enableRLS();
 

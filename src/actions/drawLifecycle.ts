@@ -87,8 +87,8 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
         if (!env.kapsoApiKey || !env.kapsoPhoneNumberId || !env.kapsoTemplateName || !env.kapsoTemplateLanguage || !env.kapsoWebhookSecret) {
           throw new AppError(422, "WHATSAPP_NOT_CONFIGURED", "WhatsApp no está completamente configurado en el servidor.");
         }
-        if (owned.edition.kind === "test" && !env.kapsoTestRecipientPhone) {
-          throw new AppError(422, "WHATSAPP_TEST_CONTACT_MISSING", "Configura el teléfono seguro de pruebas antes de generar esta edición.");
+        if (env.environment !== "production" && !env.kapsoTestRecipientPhone) {
+          throw new AppError(422, "WHATSAPP_TEST_CONTACT_MISSING", "Configura el teléfono seguro de pruebas antes de generar el reparto.");
         }
       }
 

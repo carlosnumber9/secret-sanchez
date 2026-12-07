@@ -96,10 +96,10 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 
 ### Ediciones
 
-- Mostrar el historial de ediciones en una tabla sencilla en la página principal: nombre, tipo, estado y papelera, sin columna de año. Las cuatro columnas se mantienen en móvil, con nombres largos ajustados a varias líneas y sin desplazamiento horizontal.
+- Mostrar el historial de ediciones en una tabla sencilla en la página principal: nombre, estado y papelera, sin tipo ni fecha. Las tres columnas se mantienen en móvil, con nombres largos ajustados a varias líneas y sin desplazamiento horizontal.
 - Permitir crear una edición desde un diálogo HTML nativo sobre el historial y abrir las ya existentes.
 - Toda la fila enlaza a la edición mediante un enlace nativo accesible por teclado, salvo la papelera independiente. En escritorio con ratón, el hover tiñe suavemente la fila de blanco al 18 % y desliza desde la izquierda hasta el centro del espacio entre el nombre y la papelera el texto gris tenue «Haz click para abrir», con opacidad de 0 a 0,8 y transición de 900 ms con `ease`. El nombre permanece visible. En móvil o con puntero táctil, la indicación permanece visible sin animación, alineada a la derecha junto a la papelera en una línea inferior que no tapa las columnas. Su tamaño se adapta al espacio disponible en cualquier ancho y puede envolver el texto para evitar recortes. La preferencia de movimiento reducido desactiva las transiciones.
-- Mostrar una papelera al final de cada fila, con tooltip y nombre accesible que identifica la edición; está disponible para pruebas y definitivas en cualquier estado.
+- Mostrar una papelera al final de cada fila, con tooltip y nombre accesible que identifica la edición; está disponible en cualquier estado.
 - Confirmar el borrado permanente en un diálogo que identifica la edición y explica el alcance compartido, la eliminación del histórico y la invalidación de enlaces, sin exigir escribir una frase. «Cancelar» recibe el foco inicial.
 - Bloquear la confirmación, el cierre del diálogo y el resto de papeleras mientras se elimina. Los errores conservan el diálogo para reintentar. Tras el éxito, retirar la fila sin recargar, anunciar el resultado y mostrar el estado vacío si era la última edición; una edición ya eliminada por otro administrador también se retira.
 - Dirigir a Familia cuando todavía no existe el censo permanente.
@@ -237,7 +237,7 @@ La navegación nunca elige implícitamente “el último sorteo”. `/inicio`, `
 - Borrar una persona muestra intentos, asignaciones, logs y aperturas afectados y exige `ELIMINAR PERSONA`.
 - Borrar una unidad permite mover integrantes o confirmar `ELIMINAR UNIDAD`.
 - Borrar una edición exige confirmar «Eliminar edición», incluso con repartos o mensajes enviados. Conserva familia, participantes y otras ediciones, pero no puede retirar mensajes enviados o en curso ni información ya vista.
-- Las ediciones de prueba muestran de forma persistente que los emails se redirigen al correo de acceso del administrador que ejecuta el envío.
+- Los entornos no productivos muestran de forma persistente que todos los envíos se redirigen a destinatarios seguros configurados, nunca al administrador ni a los contactos reales guardados.
 
 ## Configuración de participantes
 

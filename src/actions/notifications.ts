@@ -39,16 +39,17 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
       .innerJoin(draws, and(eq(draws.editionId, drawEditions.id), ne(draws.status, "revoked")))
       .where(and(eq(drawEditions.id, input.editionId), registeredAdmin(input.admin.id))).limit(1);
     if (!owned) throw new AppError(404, "DRAW_NOT_FOUND", "No hay un reparto vigente para esta edición.");
-    addLogFields({ drawId: owned.draw.id, testMode: owned.edition.kind === "test" });
+    const env = getEnv();
+    const safeDelivery = env.environment !== "production";
+    addLogFields({ drawId: owned.draw.id, safeDelivery });
     if (input.drawId && input.drawId !== owned.draw.id) throw new AppError(409, "DRAW_CHANGED", "El reparto cambió. Recarga el panel antes de enviar.");
 
     if (!input.cursor) await recordAuditEvent({ event: "notifications.requested", actorAdminId: input.admin.id, editionId: input.editionId, drawId: owned.draw.id });
-    const env = getEnv();
-    if (env.environment !== "production" && owned.edition.kind !== "test") throw new AppError(403, "NON_PRODUCTION_DELIVERY", "Fuera de Production solo se permiten ediciones de prueba.");
-    if (env.environment !== "production" && !env.notificationTestEmail) throw new AppError(422, "TEST_EMAIL_REQUIRED", "Configura el destinatario seguro de pruebas.");
     const { total, selectedCount, batch } = await readNotificationBatch(owned.draw.id, input.scope === "selected" ? input.assignmentIds ?? [] : undefined, input.cursor ?? 0);
     if (input.scope === "selected" && !selectedCount) throw new AppError(422, "EMPTY_NOTIFICATION_SELECTION", "Selecciona al menos una entrega.");
-    const { appUrl, kapsoTestRecipientPhone } = env;
+    if (safeDelivery && batch.some(job => job.deliveryChannel === "email") && !env.notificationTestEmail) throw new AppError(422, "TEST_EMAIL_REQUIRED", "Configura NOTIFICATION_TEST_EMAIL como destinatario seguro.");
+    if (safeDelivery && batch.some(job => job.deliveryChannel === "whatsapp") && !env.kapsoTestRecipientPhone) throw new AppError(422, "WHATSAPP_TEST_CONTACT_MISSING", "Configura KAPSO_TEST_RECIPIENT_PHONE como destinatario seguro.");
+    const { appUrl } = env;
     let sent = 0;
     let failed = 0;
     let skipped = 0;
@@ -66,8 +67,8 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
         if (!assignment.revealTokenCiphertext) { skipped++; logger.info("notification.job", { result: "skipped", reason: "missing_ciphertext" }); return; }
         const name = giver?.name ?? giverIsland?.representativeName ?? "Familia";
         const recipient = deliveryChannel === "email"
-          ? (owned.edition.kind === "test" ? (env.environment === "production" ? input.admin.email : env.notificationTestEmail!) : giver?.email ?? giverIsland?.representativeEmail)
-          : (owned.edition.kind === "test" ? kapsoTestRecipientPhone : giver?.phone ?? giverIsland?.representativePhone);
+          ? (safeDelivery ? env.notificationTestEmail : giver?.email ?? giverIsland?.representativeEmail)
+          : (safeDelivery ? env.kapsoTestRecipientPhone : giver?.phone ?? giverIsland?.representativePhone);
         if (!recipient) { failed++; logger.warn("notification.job", { result: "rejected", reason: "missing_contact" }); return; }
         const attemptKey = buildNotificationAttemptKey(input.idempotencyKey, assignment.id, deliveryChannel);
         const log = await claimNotificationAttempt({ assignmentId: assignment.id, channel: deliveryChannel, recipient, mode: input.mode, idempotencyKey: attemptKey });
@@ -88,7 +89,7 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
           const revealUrl = buildRevealUrl(appUrl, decryptRevealToken(assignment.revealTokenCiphertext));
           addLogFields({ stage: "provider" });
           const result = deliveryChannel === "email"
-            ? await emailTransport({ to: log.recipient, name, revealUrl, testMode: owned.edition.kind === "test" })
+            ? await emailTransport({ to: log.recipient, name, revealUrl, safeDelivery })
             : await transports.whatsapp({ phone: log.recipient, name, revealUrl });
           if (!result.ok) {
             logger.warn("notification.job", { result: "rejected", reason: "provider_rejected" });
@@ -134,9 +135,9 @@ export async function sendAdminNotifications(input: SendInput, transports = { em
       });
     }
     const end = cursor + batch.length;
-    return { drawId: owned.draw.id, sent, failed, skipped, unknown, retryAfterSeconds, nextCursor: retryAfterSeconds ? cursor : end < total ? end : null, processed: end, total, redirected: owned.edition.kind === "test", allCovered: finalized };
+    return { drawId: owned.draw.id, sent, failed, skipped, unknown, retryAfterSeconds, nextCursor: retryAfterSeconds ? cursor : end < total ? end : null, processed: end, total, safeDelivery, allCovered: finalized };
 
-  }, r => ({ drawId: r.drawId, sent: r.sent, failed: r.failed, skipped: r.skipped, unknown: r.unknown, retryAfterSeconds: r.retryAfterSeconds, nextCursor: r.nextCursor ?? undefined, processed: r.processed, total: r.total, redirected: r.redirected, allCovered: r.allCovered }), { provider: true });
+  }, r => ({ drawId: r.drawId, sent: r.sent, failed: r.failed, skipped: r.skipped, unknown: r.unknown, retryAfterSeconds: r.retryAfterSeconds, nextCursor: r.nextCursor ?? undefined, processed: r.processed, total: r.total, safeDelivery: r.safeDelivery, allCovered: r.allCovered }), { provider: true });
 }
 
 export async function prepareManualDelivery(input: { adminId: string; assignmentId: string }) {
@@ -157,7 +158,7 @@ export async function prepareManualDelivery(input: { adminId: string; assignment
       islandId: row.giverIsland?.sourceFamilyIslandId,
       representativeParticipantId: row.giverIsland?.representativeSourceParticipantId
     });
-    return { revealUrl: buildRevealUrl(getEnv().appUrl, token), testMode: row.edition.kind === "test" };
+    return { revealUrl: buildRevealUrl(getEnv().appUrl, token), safeDelivery: getEnv().environment !== "production" };
 
   }, undefined);
 }

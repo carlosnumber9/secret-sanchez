@@ -23,7 +23,7 @@ Revisado el 8 de noviembre de 2026. Estado de código separado de operación rea
 - [ ] Verificar dominio/remitente y activar webhook de Resend.
 - [ ] Configurar credenciales, plantilla y webhook de Kapso.
 - [ ] Acordar retención, backups y realizar recuperación del entorno real.
-- [ ] Completar una edición de prueba operativa con destinatarios seguros.
+- [ ] Validar una entrega operativa en Preview usando los destinatarios seguros del entorno.
 
 Esta sesión solo autoriza código: no exportar datos, migrar ni activar servicios externos. Las pruebas locales no completan las casillas operativas.
 

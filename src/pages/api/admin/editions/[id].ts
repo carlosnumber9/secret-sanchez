@@ -3,12 +3,11 @@ import type { APIRoute } from "astro";
 import { z } from "zod";
 import type { deleteOwnedEdition } from "@/actions/editionData";
 import { handleApiError } from "@/lib/api";
-
-const schema = z.object({ name: z.string().trim().min(2).max(180).optional(), year: z.number().int().min(2020).max(2100).optional() });
+import { editionUpdateSchema } from "@/lib/edition-contract";
 export const PATCH: APIRoute = async ({ locals, params, request }) => {
   try {
     const id = z.uuid().parse(params.id);
-    const input = schema.parse(await request.json().catch(() => null));
+    const input = editionUpdateSchema.parse(await request.json().catch(() => null));
     const { updateOwnedEdition } = await import("@/actions/editionData");
     return Response.json({ ok: true, data: await updateOwnedEdition(locals.admin.id, id, input) });
   } catch (error) {

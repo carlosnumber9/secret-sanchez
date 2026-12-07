@@ -83,7 +83,7 @@ comando es el procedimiento de recuperación mientras no exista autoservicio.
 1. Preparar una cuenta Gmail remitente con verificación en dos pasos y una contraseña de aplicación. No usar la contraseña principal. La disponibilidad de contraseñas de aplicación depende de la configuración de seguridad de Google.
 2. Guardar `GMAIL_USER` (dirección completa) y `GMAIL_APP_PASSWORD` como secretos de servidor en Production. Se aceptan los espacios de agrupación de la contraseña al copiarla. Las variables no se imprimen ni se envían al cliente.
 3. Redesplegar para que la función utilice las nuevas variables. El envío usa `smtp.gmail.com:465`, TLS y el nombre visible «Secret Sánchez». No requiere dominio propio, DNS ni plantillas alojadas en Resend.
-4. Comprobar una entrega seleccionada de edición de prueba, con autorización operativa y un destinatario seguro. Las pruebas automatizadas no usan Gmail real.
+4. Comprobar una entrega seleccionada en Preview con autorización operativa y destinatarios seguros. Las pruebas automatizadas no usan Gmail real.
 5. Buscar `provider.email.*` con `provider=gmail` y `provider.result`: un rechazo incluye `smtpStatus` y, cuando es conocido, `smtpCommand`; no contiene el texto SMTP ni contactos. `535` suele indicar autenticación; `4xx` es rechazo temporal. Consultar la respuesta completa únicamente en el proveedor cuando sea necesario.
 6. Una aceptación SMTP se guarda como `sent`. Gmail no tiene el webhook de entrega de Resend; la apertura del enlace sigue siendo independiente. Revisar Gmail (Enviados y avisos de devolución) antes de reenviar resultados inciertos.
 
@@ -95,7 +95,7 @@ Referencias: [SMTP de Gmail](https://developers.google.com/workspace/gmail/imap/
 
 ### Kapso
 
-El código está integrado, pero la operación requiere una plantilla aprobada con nombre y URL como parámetros del cuerpo, las variables `KAPSO_*` y un webhook de teléfono registrado contra `/api/webhooks/kapso` para `whatsapp.message.sent`, `delivered`, `read` y `failed`. Verificar siempre la edición de prueba antes de contactar teléfonos reales.
+El código está integrado, pero la operación requiere una plantilla aprobada con nombre y URL como parámetros del cuerpo, las variables `KAPSO_*` y un webhook de teléfono registrado contra `/api/webhooks/kapso` para `whatsapp.message.sent`, `delivered`, `read` y `failed`. En Preview, las ediciones usan siempre `KAPSO_TEST_RECIPIENT_PHONE`; Production usa teléfonos guardados en el snapshot del sorteo.
 
 ## Migración de ediciones
 

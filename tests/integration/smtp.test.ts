@@ -50,7 +50,7 @@ async function smtpFixture(mode: "accept" | "reject" | "defer" | "hang", work: (
   }
 }
 
-const message = { to: "recipient@example.invalid", name: "Synthetic giver", revealUrl: "https://app.example.invalid/r#synthetic-token", testMode: true };
+const message = { to: "recipient@example.invalid", name: "Synthetic giver", revealUrl: "https://app.example.invalid/r#synthetic-token", safeDelivery: true };
 const transport = (port: number) => createTransport({ host: "127.0.0.1", port, secure: false, ignoreTLS: true, logger: false, debug: false });
 
 test("SMTP protocol sends the branded multipart email and handles explicit server refusals", async () => {

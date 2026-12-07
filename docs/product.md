@@ -49,7 +49,7 @@ El MVP queda completo cuando existe un recorrido real y verificable:
 
 1. Un administrador autorizado entra con email y contraseña.
 2. Mantiene una familia maestra con núcleos, participantes y contactos.
-3. Crea una edición de prueba o definitiva.
+3. Crea una edición con nombre libre para organizar el sorteo.
 4. Activa personas y unidades, configura roles y canales y elige representantes.
 5. La aplicación valida que el reparto es viable.
 6. Genera un intento persistente que puede revocar y relanzar.
@@ -78,7 +78,7 @@ Estas ideas pueden evaluarse más adelante, pero no deben retrasar el recorrido 
 ## Conceptos
 
 - **Familia:** censo permanente de núcleos y personas.
-- **Edición:** preparación de prueba o definitiva asociada a una familia y un año.
+- **Edición:** entidad independiente con nombre libre asociada a la familia; no está vinculada a un año ni a un tipo.
 - **Núcleo:** hogar o unidad familiar usada como restricción.
 - **Participante:** persona que puede regalar, recibir o ambas cosas.
 - **Bebé:** participante que recibe, no regala y no tiene contacto propio.

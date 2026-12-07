@@ -22,7 +22,7 @@ Variables obligatorias:
 - `APP_URL`, con el origen canónico del entorno actual
 - `REVEAL_TOKEN_ENCRYPTION_KEY`, Base64 de 32 bytes
 
-Para habilitar email: `GMAIL_USER` y `GMAIL_APP_PASSWORD`. Los tests usan transportes simulados o SMTP local; nunca credenciales reales. `RESEND_WEBHOOK_SECRET` solo sirve para callbacks históricos. Para WhatsApp deben configurarse conjuntamente `KAPSO_API_KEY`, `KAPSO_PHONE_NUMBER_ID`, `KAPSO_TEMPLATE_NAME`, `KAPSO_TEMPLATE_LANGUAGE`, `KAPSO_WEBHOOK_SECRET` y `KAPSO_TEST_RECIPIENT_PHONE`. Usar una clave de cifrado distinta por entorno; conservar la misma dentro de cada entorno. No copiar datos reales a los proyectos de desarrollo o Preview.
+Para habilitar email: `GMAIL_USER` y `GMAIL_APP_PASSWORD`. Los tests usan transportes simulados o SMTP local; nunca credenciales reales. `RESEND_WEBHOOK_SECRET` solo sirve para callbacks históricos. Para WhatsApp deben configurarse conjuntamente `KAPSO_API_KEY`, `KAPSO_PHONE_NUMBER_ID`, `KAPSO_TEMPLATE_NAME`, `KAPSO_TEMPLATE_LANGUAGE`, `KAPSO_WEBHOOK_SECRET` y `KAPSO_TEST_RECIPIENT_PHONE`. En entornos no productivos, todas las ediciones redirigen email a `NOTIFICATION_TEST_EMAIL` y WhatsApp a `KAPSO_TEST_RECIPIENT_PHONE`; el canal correspondiente falla de forma cerrada si falta su destinatario seguro. Production siempre usa los contactos guardados en el snapshot del sorteo. Usar una clave de cifrado distinta por entorno; conservar la misma dentro de cada entorno. No copiar datos reales a los proyectos de desarrollo o Preview.
 
 ## Comandos
 
@@ -76,10 +76,12 @@ Las migraciones compartidas y las copias reales no están autorizadas durante es
 - `PUBLIC_SUPABASE_URL` debe identificar otro proyecto `https://<ref>.supabase.co`.
 - `DATABASE_URL` debe usar `db.<ref>.supabase.co` o el pooler oficial con usuario `postgres.<ref>` del proyecto actual.
 - `APP_URL` usa el origen actual; `REVEAL_TOKEN_ENCRYPTION_KEY` pertenece exclusivamente a ese entorno.
-- Los envíos no productivos aceptan únicamente ediciones de prueba; email se redirige a `NOTIFICATION_TEST_EMAIL` y WhatsApp a `KAPSO_TEST_RECIPIENT_PHONE`.
+- Los envíos no productivos de cualquier edición se redirigen obligatoriamente a `NOTIFICATION_TEST_EMAIL` y `KAPSO_TEST_RECIPIENT_PHONE`; Production siempre envía a los contactos del snapshot del sorteo.
 - `APP_ENV=test` solo admite PostgreSQL local con nombre terminado en `_test` y una URL de Auth `.invalid`. No permite saltarse las guardas con un Supabase real.
 
 `db:generate` y `db:check` no conectan a la base. `db:migrate`, `db:push`, `db:studio`, bootstrap y reset de contraseña validan el contexto antes de operar. Para Production, el operador debe seleccionar explícitamente ese contexto; estos comandos no se han ejecutado contra él en esta sesión.
+
+`.vercelignore` excluye del upload los archivos `.env*`, `.recovery`, logs, dependencias locales y salidas generadas para evitar publicar secretos o artefactos de recuperación locales por accidente.
 
 ## Enlace local con Vercel
 

@@ -33,7 +33,7 @@ try {
   const [family] = await source.insert(s.families).values({ name: "Synthetic drill", slug: randomUUID(), ownerAdminId: admin.id }).returning();
   const [island] = await source.insert(s.familyIslands).values({ familyId: family.id, name: "Synthetic household" }).returning();
   const people = await source.insert(s.participants).values([1, 2].map((n) => ({ familyId: family.id, familyIslandId: island.id, name: `Synthetic ${n}`, email: `synthetic${n}@example.invalid` }))).returning();
-  const [edition] = await source.insert(s.drawEditions).values({ familyId: family.id, name: "Synthetic edition", year: 2090, kind: "test", createdByAdminId: admin.id }).returning();
+  const [edition] = await source.insert(s.drawEditions).values({ familyId: family.id, name: "Synthetic edition", createdByAdminId: admin.id }).returning();
   const [draw] = await source.insert(s.draws).values({ editionId: edition.id, attemptNumber: 1, status: "generated" }).returning();
   const snapshots = await source.insert(s.drawParticipants).values(people.map((person) => ({ drawId: draw.id, sourceParticipantId: person.id, name: person.name, familyIslandName: island.name, canGive: true, canReceive: true }))).returning();
   const tokenKey = randomBytes(32).toString("base64");

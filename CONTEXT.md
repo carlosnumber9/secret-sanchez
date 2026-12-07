@@ -10,7 +10,7 @@ _Evitar_: Grupo anual, sorteo.
 **Núcleo familiar**: Hogar cuyos integrantes pueden compartir restricciones y un representante.
 _Evitar_: Isla, grupo.
 
-**Edición**: Preparación de prueba o definitiva para una familia y un año; puede tener varios intentos.
+**Edición**: Entidad ordinaria con nombre libre, independiente de otras ediciones; puede tener varios intentos de sorteo.
 _Evitar_: Reparto, intento.
 
 **Intento de sorteo**: Ejecución concreta que contiene el reparto; puede estar vigente o anulado.

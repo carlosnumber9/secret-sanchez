@@ -55,7 +55,7 @@ export const stages = [
 ] as const;
 export const editableFields = [
   "name", "email", "phone", "color", "description", "familyIslandId", "sortOrder", "isBaby", "preferredChannel",
-  "enabled", "canGive", "canReceive", "representativeParticipantId", "year", "noSameIsland", "exclusions", "layout"
+  "enabled", "canGive", "canReceive", "representativeParticipantId", "noSameIsland", "exclusions", "layout"
 ] as const;
 
 export const diagnosticCodes = [
@@ -112,7 +112,6 @@ export const diagnosticCodes = [
   "FAMILY_DRAFT_STALE",
   "FAMILY_LAYOUT_STALE",
   "FAMILY_NOT_FOUND",
-  "FINAL_EDITION_EXISTS",
   "INVALID_BABY_CONFIGURATION",
   "INVALID_EDITION_ROLES",
   "INVALID_EXCLUSION",

@@ -1,7 +1,7 @@
 import { isolatedTestDatabase } from "../../scripts/test-database";
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../src/db/client";
 import * as s from "../../src/db/schema";
 import { createOwnedEdition, deleteOwnedEdition, generateEditionDraw, updateOwnedEdition, revokeEditionDraw, getEditionAppState, getEditionDrawPage, listOwnedEditions, updateEditionParticipant } from "../../src/actions/editionData";
@@ -34,7 +34,7 @@ async function seed() {
   const [family] = await db.insert(s.families).values({ name: "Integration", slug: crypto.randomUUID(), ownerAdminId: admin.id }).returning();
   const islands = await db.insert(s.familyIslands).values([1, 2, 3].map((i) => ({ familyId: family.id, name: `Unit ${i}` }))).returning();
   const people = await db.insert(s.participants).values(islands.map((island, i) => ({ familyId: family.id, familyIslandId: island.id, name: `Person ${i}`, email: `person${i}@example.invalid`, preferredChannel: "email" as const }))).returning();
-  const edition = await createOwnedEdition(admin.id, { familyId: family.id, name: "Test", year: 2090, kind: "test" });
+  const edition = await createOwnedEdition(admin.id, { familyId: family.id, name: "Reyes familiar" });
   return { admin, family, islands, people, edition };
 }
 
@@ -85,7 +85,7 @@ test("unregistered identities cannot read or mutate shared data", async () => fi
   assert.deepEqual(await listOwnedEditions(unknown), []);
   await assert.rejects(getEditionAppState(unknown, data.edition.id), { code: "EDITION_NOT_FOUND" });
   await assert.rejects(createOwnedGroup(unknown, { name: "Forbidden" }), { code: "ADMIN_FORBIDDEN" });
-  await assert.rejects(createOwnedEdition(unknown, { familyId: data.family.id, name: "Forbidden", year: 2091, kind: "test" }), { code: "FAMILY_NOT_FOUND" });
+  await assert.rejects(createOwnedEdition(unknown, { familyId: data.family.id, name: "Forbidden" }), { code: "FAMILY_NOT_FOUND" });
   await assert.rejects(sendAdminNotifications({ admin: { id: unknown, email: "unknown@example.invalid" }, editionId: data.edition.id, mode: "pending", scope: "all", idempotencyKey: crypto.randomUUID() }), { code: "DRAW_NOT_FOUND" });
 }));
 
@@ -260,7 +260,7 @@ test("edition deletion requires confirmation and a registered administrator", as
   assert.equal((await getEditionAppState(data.admin.id, data.edition.id)).edition.id, data.edition.id);
 }));
 
-test("edition deletion cascades all attempts and invalidates links while preserving census, other editions and audit", async () => fixture(async (data) => {
+test("edition deletion cascades its history while preserving census, other editions and audit", async () => fixture(async (data) => {
   const first = await generation(data);
   await revokeEditionDraw({ adminId: data.admin.id, editionId: data.edition.id, drawId: first.draw.id, confirmation: "ANULAR REPARTO" });
   const second = await generation(data);
@@ -277,8 +277,8 @@ test("edition deletion cascades all attempts and invalidates links while preserv
   await db.insert(s.exclusionRules).values({
     editionId: data.edition.id, fromParticipantId: data.people[0].id, toParticipantId: data.people[1].id
   });
-  await db.update(s.drawEditions).set({ kind: "final", status: "sent" }).where(eq(s.drawEditions.id, data.edition.id));
-  const other = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Keep", year: data.edition.year, kind: "test" });
+  await db.update(s.drawEditions).set({ status: "sent" }).where(eq(s.drawEditions.id, data.edition.id));
+  const other = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Keep" });
   const otherDraw = await generateEditionDraw({ editionId: other.id, generatedByAdminId: data.admin.id });
   const beforeOther = await getEditionAppState(data.admin.id, other.id);
   const beforeFamily = await db.select().from(s.families).where(eq(s.families.id, data.family.id));
@@ -309,20 +309,18 @@ test("edition deletion cascades all attempts and invalidates links while preserv
   assert.deepEqual(await getEditionAppState(data.admin.id, other.id), beforeOther);
   assert.equal((await db.select().from(s.draws).where(eq(s.draws.id, otherDraw.draw.id))).length, 1);
   assert.deepEqual(await db.select().from(s.auditEvents).where(eq(s.auditEvents.editionId, data.edition.id)), beforeAudit);
-  const replacement = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Replacement", year: data.edition.year, kind: "final" });
-  assert.equal(replacement.kind, "final");
+  const replacement = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Replacement" });
+  assert.equal(replacement.name, "Replacement");
 }));
 
-test("any registered administrator can delete any kind and lifecycle state", async () => fixture(async (data) => {
+test("any registered administrator can delete editions in any lifecycle state", async () => fixture(async (data) => {
   const [other] = await db.insert(s.adminUsers).values({ email: `${crypto.randomUUID()}@example.invalid`, name: "Other admin" }).returning();
   try {
-    for (const kind of ["test", "final"] as const) {
-      for (const status of ["ready", "drawn", "sent", "archived"] as const) {
-        const edition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: `${kind} ${status}`, year: 2091, kind });
-        await db.update(s.drawEditions).set({ status }).where(eq(s.drawEditions.id, edition.id));
-        await deleteOwnedEdition(other.id, edition.id, true);
-        assert.deepEqual(await db.select().from(s.drawEditions).where(eq(s.drawEditions.id, edition.id)), []);
-      }
+    for (const status of ["ready", "drawn", "sent", "archived"] as const) {
+      const edition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: `Edition ${status}` });
+      await db.update(s.drawEditions).set({ status }).where(eq(s.drawEditions.id, edition.id));
+      await deleteOwnedEdition(other.id, edition.id, true);
+      assert.deepEqual(await db.select().from(s.drawEditions).where(eq(s.drawEditions.id, edition.id)), []);
     }
   } finally {
     await db.delete(s.adminUsers).where(eq(s.adminUsers.id, other.id));
@@ -417,7 +415,7 @@ test("deletion impact counts attempts once across editions and notification hist
   const first = await generation(data);
   await revokeEditionDraw({ adminId: data.admin.id, editionId: data.edition.id, drawId: first.draw.id, confirmation: "ANULAR REPARTO" });
   await generation(data);
-  const other = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Other test", year: 2090, kind: "test" });
+  const other = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Otra edición" });
   await generateEditionDraw({ editionId: other.id, generatedByAdminId: data.admin.id });
   const attempts = await db.select({ id: s.draws.id }).from(s.draws).innerJoin(s.drawEditions, eq(s.draws.editionId, s.drawEditions.id)).where(eq(s.drawEditions.familyId, data.family.id));
   const allAssignments = (await Promise.all(attempts.map((d) => db.select().from(s.assignments).where(eq(s.assignments.drawId, d.id))))).flat();
@@ -493,8 +491,9 @@ test("uncertain SMTP attempts stay pending until an explicit new selected resend
   assert.equal((await db.select().from(s.notificationLogs).where(eq(s.notificationLogs.assignmentId, assignment.id))).length, 2);
 }));
 
-test("a definitive edition sends to family snapshots while tests keep redirecting to the administrator", async () => fixture(async data => {
+test("production delivery targets family snapshots independently of edition names", async () => fixture(async data => {
   const original = process.env.APP_ENV;
+  const originalVercel = process.env.VERCEL_ENV;
   const targets: string[] = [];
   const transports = {
     email: async (message: { to: string }) => { targets.push(message.to); return { ok: true, providerMessageId: crypto.randomUUID() }; },
@@ -502,16 +501,115 @@ test("a definitive edition sends to family snapshots while tests keep redirectin
   };
   try {
     process.env.APP_ENV = "production";
+    delete process.env.VERCEL_ENV;
     await generation(data);
     const input = { admin: data.admin, editionId: data.edition.id, mode: "pending" as const, scope: "all" as const, idempotencyKey: crypto.randomUUID() };
     await sendAdminNotifications(input, transports);
-    assert.deepEqual(targets, data.people.map(() => data.admin.email));
-    const definitive = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Definitive", year: 2091, kind: "final" });
-    await generateEditionDraw({ editionId: definitive.id, generatedByAdminId: data.admin.id });
-    targets.length = 0;
-    await sendAdminNotifications({ ...input, editionId: definitive.id, idempotencyKey: crypto.randomUUID() }, transports);
     assert.deepEqual(targets.sort(), data.people.map(person => person.email).sort());
-  } finally { process.env.APP_ENV = original; }
+    const anotherEdition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Edición adicional" });
+    await generateEditionDraw({ editionId: anotherEdition.id, generatedByAdminId: data.admin.id });
+    targets.length = 0;
+    await sendAdminNotifications({ ...input, editionId: anotherEdition.id, idempotencyKey: crypto.randomUUID() }, transports);
+    assert.deepEqual(targets.sort(), data.people.map(person => person.email).sort());
+  } finally {
+    if (original === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = original;
+    if (originalVercel === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercel;
+  }
+}));
+
+test("non-production WhatsApp delivery redirects to the configured safe number instead of snapshot phones", async () => fixture(async data => {
+  const { draw } = await generation(data);
+  const snapshotPhones = ["+12025550101", "+12025550102", "+12025550103"];
+  await db.update(s.drawParticipants).set({ preferredChannel: "whatsapp" })
+    .where(eq(s.drawParticipants.drawId, draw.id));
+  for (const [index, phone] of snapshotPhones.entries()) {
+    const [snapshot] = await db.select({ id: s.drawParticipants.id }).from(s.drawParticipants)
+      .where(and(eq(s.drawParticipants.drawId, draw.id), eq(s.drawParticipants.sourceParticipantId, data.people[index].id)));
+    await db.update(s.drawParticipants).set({ phone }).where(eq(s.drawParticipants.id, snapshot.id));
+  }
+
+  const original = {
+    appEnv: process.env.APP_ENV,
+    vercelEnv: process.env.VERCEL_ENV,
+    safePhone: process.env.KAPSO_TEST_RECIPIENT_PHONE
+  };
+  const safePhone = "+12025550999";
+  const recipients: string[] = [];
+  try {
+    process.env.APP_ENV = "test";
+    delete process.env.VERCEL_ENV;
+    process.env.KAPSO_TEST_RECIPIENT_PHONE = safePhone;
+    const result = await sendAdminNotifications({
+      admin: data.admin, editionId: data.edition.id, mode: "pending", scope: "all", idempotencyKey: crypto.randomUUID()
+    }, {
+      email: async () => { throw new Error("Unexpected email send"); },
+      whatsapp: async ({ phone }) => { recipients.push(phone); return { ok: true, providerMessageId: crypto.randomUUID() }; }
+    });
+    assert.equal(result.sent, data.people.length);
+    assert.equal(recipients.length, data.people.length);
+    assert.ok(recipients.every(phone => phone === safePhone));
+    assert.ok(snapshotPhones.every(phone => !recipients.includes(phone)));
+  } finally {
+    if (original.appEnv === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = original.appEnv;
+    if (original.vercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = original.vercelEnv;
+    if (original.safePhone === undefined) delete process.env.KAPSO_TEST_RECIPIENT_PHONE;
+    else process.env.KAPSO_TEST_RECIPIENT_PHONE = original.safePhone;
+  }
+}));
+
+test("Production WhatsApp delivery uses draw snapshot phones even when a safe number is configured", async () => fixture(async data => {
+  const { draw } = await generation(data);
+  const snapshotPhones = ["+12025550201", "+12025550202", "+12025550203"];
+  await db.update(s.drawParticipants).set({ preferredChannel: "whatsapp" })
+    .where(eq(s.drawParticipants.drawId, draw.id));
+  for (const [index, phone] of snapshotPhones.entries()) {
+    const [snapshot] = await db.select({ id: s.drawParticipants.id }).from(s.drawParticipants)
+      .where(and(eq(s.drawParticipants.drawId, draw.id), eq(s.drawParticipants.sourceParticipantId, data.people[index].id)));
+    await db.update(s.drawParticipants).set({ phone }).where(eq(s.drawParticipants.id, snapshot.id));
+  }
+
+  const original = {
+    appEnv: process.env.APP_ENV,
+    vercelEnv: process.env.VERCEL_ENV,
+    safePhone: process.env.KAPSO_TEST_RECIPIENT_PHONE
+  };
+  const safePhone = "+12025550998";
+  const recipients: string[] = [];
+  try {
+    process.env.APP_ENV = "production";
+    delete process.env.VERCEL_ENV;
+    process.env.KAPSO_TEST_RECIPIENT_PHONE = safePhone;
+    const result = await sendAdminNotifications({
+      admin: data.admin, editionId: data.edition.id, mode: "pending", scope: "all", idempotencyKey: crypto.randomUUID()
+    }, {
+      email: async () => { throw new Error("Unexpected email send"); },
+      whatsapp: async ({ phone }) => { recipients.push(phone); return { ok: true, providerMessageId: crypto.randomUUID() }; }
+    });
+    assert.equal(result.sent, data.people.length);
+    assert.deepEqual(recipients.sort(), snapshotPhones.slice().sort());
+    assert.ok(!recipients.includes(safePhone));
+  } finally {
+    if (original.appEnv === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = original.appEnv;
+    if (original.vercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = original.vercelEnv;
+    if (original.safePhone === undefined) delete process.env.KAPSO_TEST_RECIPIENT_PHONE;
+    else process.env.KAPSO_TEST_RECIPIENT_PHONE = original.safePhone;
+  }
+}));
+
+test("concurrent edition creates list deterministically by creation time then ID", async () => fixture(async data => {
+  const created = await Promise.all(["First", "Second", "Third"].map(name =>
+    createOwnedEdition(data.admin.id, { familyId: data.family.id, name })
+  ));
+  assert.ok(created.every(edition => !("year" in edition) && !("kind" in edition)));
+  const tiedAt = new Date("2026-01-02T03:04:05.000Z");
+  await db.update(s.drawEditions).set({ createdAt: tiedAt }).where(eq(s.drawEditions.familyId, data.family.id));
+
+  const listed = await listOwnedEditions(data.admin.id);
+  const adminState = await getAdminAppState(data.admin.id);
+  const expectedIds = [data.edition.id, ...created.map(({ id }) => id)].sort((left, right) => left === right ? 0 : left > right ? -1 : 1);
+  assert.deepEqual(listed.map(({ edition }) => edition.id), expectedIds);
+  assert.deepEqual(adminState.editions.map(({ id }) => id), expectedIds);
+  assert.ok(listed.every(({ edition }) => !("year" in edition) && !("kind" in edition)));
 }));
 
 test("concurrent reveal opens mark the first opening exactly once", async () => fixture(async (data) => {
@@ -650,20 +748,42 @@ test("legacy census mutations serialize positions and reject unregistered identi
   assert.equal(config.canGive, false);
 }));
 
-test("non-production deliveries require a test edition and explicit safe recipient", async () => fixture(async (data) => {
+test("non-production deliveries require explicit safe recipients for all editions", async () => fixture(async (data) => {
   const { draw } = await generation(data);
   const targets: string[] = [];
   const transports = { email: async (input: { to: string }) => { targets.push(input.to); return { ok: true, providerMessageId: crypto.randomUUID() }; }, whatsapp: async () => { throw new Error("Unexpected send"); } };
   const input = { admin: data.admin, editionId: data.edition.id, scope: "all" as const, mode: "pending" as const, idempotencyKey: crypto.randomUUID() };
   const safe = process.env.NOTIFICATION_TEST_EMAIL;
   delete process.env.NOTIFICATION_TEST_EMAIL;
-  try { await assert.rejects(sendAdminNotifications(input, transports), { code: "TEST_EMAIL_REQUIRED" }); }
-  finally { process.env.NOTIFICATION_TEST_EMAIL = safe; }
-  await sendAdminNotifications(input, transports);
-  assert.equal(targets.length, data.people.length);
-  assert.ok(targets.every((target) => target === safe));
-  await db.update(s.drawEditions).set({ kind: "final" }).where(eq(s.drawEditions.id, data.edition.id));
-  await assert.rejects(sendAdminNotifications({ ...input, drawId: draw.id, idempotencyKey: crypto.randomUUID() }, transports), { code: "NON_PRODUCTION_DELIVERY" });
+  try {
+    await assert.rejects(sendAdminNotifications(input, transports), { code: "TEST_EMAIL_REQUIRED" });
+    process.env.NOTIFICATION_TEST_EMAIL = "safe@example.invalid";
+    await sendAdminNotifications(input, transports);
+    assert.equal(targets.length, data.people.length);
+    assert.ok(targets.every((target) => target === "safe@example.invalid"));
+    assert.equal(draw.status, "locked");
+  } finally {
+    if (safe === undefined) delete process.env.NOTIFICATION_TEST_EMAIL;
+    else process.env.NOTIFICATION_TEST_EMAIL = safe;
+  }
+}));
+
+test("non-production WhatsApp delivery fails closed without its configured safe recipient", async () => fixture(async data => {
+  const { draw } = await generation(data);
+  await db.update(s.drawParticipants).set({ preferredChannel: "whatsapp", phone: "+12025550123" }).where(eq(s.drawParticipants.drawId, draw.id));
+  const previous = process.env.KAPSO_TEST_RECIPIENT_PHONE;
+  delete process.env.KAPSO_TEST_RECIPIENT_PHONE;
+  try {
+    await assert.rejects(sendAdminNotifications({
+      admin: data.admin, editionId: data.edition.id, mode: "pending", scope: "all", idempotencyKey: crypto.randomUUID()
+    }, {
+      email: async () => { throw new Error("Unexpected email send"); },
+      whatsapp: async () => ({ ok: true, providerMessageId: crypto.randomUUID() })
+    }), { code: "WHATSAPP_TEST_CONTACT_MISSING" });
+  } finally {
+    if (previous === undefined) delete process.env.KAPSO_TEST_RECIPIENT_PHONE;
+    else process.env.KAPSO_TEST_RECIPIENT_PHONE = previous;
+  }
 }));
 
 test("notification traces retain actor and batch context across real reservations and uncertain outcomes", async (t) => fixture(async (data) => {
@@ -831,7 +951,7 @@ test("insert-select edition defaults match the contact policy across channel com
     )
   );
   const people = await db.insert(s.participants).values(values).returning();
-  const edition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Contact defaults", year: 2091, kind: "test" });
+  const edition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Contact defaults" });
   const configs = await db.select().from(s.editionParticipants).where(eq(s.editionParticipants.editionId, edition.id));
   const channels = new Map(configs.map(config => [config.participantId, config.preferredChannel]));
   for (const person of people) assert.equal(channels.get(person.id), availableDeliveryChannel(person.preferredChannel, Boolean(person.email), participantPhoneIsValid(person.phone ?? "")));

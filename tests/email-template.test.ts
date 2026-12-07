@@ -15,11 +15,12 @@ test("Gmail renders the branded HTML and text without revealing the receiver", (
   assert.doesNotMatch(result.html + result.text, /\{\{\{|PRUEBA:/);
 });
 
-test("test editions label the subject, HTML notice and plain text", () => {
-  const result = renderEmail({ name: "Synthetic giver", revealUrl, testMode: true });
-  assert.match(result.subject, /^\[PRUEBA\]/);
-  assert.match(result.text, /^\[PRUEBA\]/);
-  assert.match(result.html, /PRUEBA:.*únicamente al administrador/);
+test("safe delivery labels the subject, HTML notice and plain text without claiming admin delivery", () => {
+  const result = renderEmail({ name: "Synthetic giver", revealUrl, safeDelivery: true });
+  assert.match(result.subject, /^\[ENTORNO SEGURO\]/);
+  assert.match(result.text, /^\[ENTORNO SEGURO\]/);
+  assert.match(result.html, /Entorno no productivo:.*destinatario seguro configurado/);
+  assert.doesNotMatch(result.html + result.text, /administrador/);
 });
 
 test("HTML variables are escaped once and never interpreted recursively", () => {

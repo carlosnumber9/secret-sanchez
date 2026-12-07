@@ -21,14 +21,14 @@ type Delivery = {
   legacyToken: boolean;
   opened: boolean;
 };
-type Props = { deliveries: Delivery[]; editionId: string; testMode: boolean };
+type Props = { deliveries: Delivery[]; editionId: string; safeDelivery: boolean };
 
 const labels: Record<DeliveryStatus, string> = {
   sent: "Enviado", pending: "Pendiente", failed: "Error", delivered: "Entregado",
   read: "Leído", missing: "Falta contacto", skipped: "No usado", unknown: "Resultado incierto"
 };
 
-export default function DeliveryStatusPanel({ deliveries: initialDeliveries, editionId, testMode }: Props) {
+export default function DeliveryStatusPanel({ deliveries: initialDeliveries, editionId, safeDelivery }: Props) {
   useBrowserDebug("DeliveryStatusPanel");
   const [deliveries, setDeliveries] = useState(initialDeliveries);
   const [hasDraw, setHasDraw] = useState(true);
@@ -100,14 +100,14 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
     browserDebug("action.started", { component: "DeliveryStatusPanel", action: "send" });
     if (scope === "selected" && !selected.length) { setMessage("Selecciona al menos una entrega."); return; }
     const uncertainSelection = mode === "force" && deliveries.some(delivery => selected.includes(delivery.id) && (delivery.emailStatus === "unknown" || delivery.whatsappStatus === "unknown"));
-    const warning = (testMode
-      ? "Los emails de prueba se redirigirán a tu correo de acceso y los WhatsApp al teléfono de prueba. ¿Continuar?"
+    const warning = (safeDelivery
+      ? "El entorno no productivo redirigirá los mensajes al destinatario seguro configurado. ¿Continuar?"
       : "Esto enviará mensajes reales a la familia. ¿Quieres continuar?")
       + (uncertainSelection ? "\nHay envíos con resultado incierto que podrían haber llegado. Reenviarlos puede duplicar mensajes. ¿Has comprobado su estado antes de continuar?" : "");
     if (!window.confirm(warning)) { browserDebug("notification.cancelled"); return; }
     const release = operation.acquire();
     if (!release || !completion.isCurrent()) { release?.(); return; }
-    browserDebug("notification.confirmed", { mode, scope, selectedCount: selected.length, testMode });
+    browserDebug("notification.confirmed", { mode, scope, selectedCount: selected.length, safeDelivery });
     const signature = JSON.stringify({ mode, scope, selected: [...selected].sort() });
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID(), cursor: 0 };
     busyRef.current = true;
@@ -187,7 +187,7 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
   }
 
   return <section className="stack">
-    {testMode && <p><strong>Modo prueba:</strong> los emails se redirigen a tu correo de acceso y los WhatsApp al teléfono de prueba configurado.</p>}
+    {safeDelivery && <p><strong>Entorno no productivo:</strong> los mensajes se redirigen obligatoriamente a los destinatarios seguros configurados; no se envían a los contactos guardados de la edición.</p>}
     <p>En email, «Enviado» confirma que el correo fue aceptado para envío. La apertura del enlace se muestra por separado.</p>
     {deliveries.some(delivery => delivery.emailStatus === "unknown" || delivery.whatsappStatus === "unknown") && <p>Los envíos con resultado incierto requieren revisión antes de usar «Reenviar seleccionados». No se reintentan automáticamente.</p>}
     {!hasDraw && <p role="status">Ya no hay un reparto vigente. Vuelve a la edición para preparar uno nuevo.</p>}

@@ -25,7 +25,7 @@ export function familyView(state: Awaited<ReturnType<typeof getAdminAppState>>) 
 
 export function editionView(state: Awaited<ReturnType<typeof getEditionAppState>>) {
   return {
-    edition: { id: state.edition.id, name: state.edition.name, year: state.edition.year, kind: state.edition.kind, status: state.edition.status },
+    edition: { id: state.edition.id, name: state.edition.name, status: state.edition.status },
     currentDraw: state.currentDraw ? { id: state.currentDraw.id, attemptNumber: state.currentDraw.attemptNumber } : null,
     islands: state.islands.map(({ island, config }) => ({ id: island.id, name: island.name, color: island.color, enabled: config.enabled, representativeParticipantId: config.representativeParticipantId })),
     people: state.participants.map(({ participant, config }) => ({
@@ -36,7 +36,7 @@ export function editionView(state: Awaited<ReturnType<typeof getEditionAppState>
     })),
     noSameIsland: state.rules.find(rule => rule.type === "NO_SAME_ISLAND")?.enabled ?? true,
     exclusions: state.exclusions.map(({ fromParticipantId, toParticipantId }) => ({ fromParticipantId, toParticipantId })),
-    revokedAttempts: state.attempts.filter(attempt => attempt.status === "revoked").map(attempt => ({ id: attempt.id, attemptNumber: attempt.attemptNumber, revokedAt: attempt.revokedAt?.toISOString() ?? null })),
+    revokedAttempts: state.attempts.filter(attempt => attempt.status === "revoked").map(attempt => ({ id: attempt.id, attemptNumber: attempt.attemptNumber })),
     exposure: state.exposure
   };
 }
