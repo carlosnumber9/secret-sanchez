@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { browserDebug, debugFetch } from "@/lib/browser-debug";
 import { useBrowserDebug } from "@/lib/use-browser-debug";
@@ -12,7 +11,6 @@ import "./EditionHistory.css";
 type Edition = {
   id: string;
   name: string;
-  year: number;
   kind: "test" | "final";
   status: EditionStatus;
 };
@@ -67,24 +65,33 @@ export default function EditionHistory({ initialEditions, hasFamily }: { initial
 
   return <>
     <p role="status" className={message ? undefined : "sr-only"}>{message}</p>
-    <section className="two-column" ref={listRef} tabIndex={-1} aria-label="Ediciones">
-      {editions.map((edition) => <Card key={edition.id} className={edition.kind === "final" ? "bg-[var(--glass-card)] ring-primary/20" : "bg-[var(--glass-secondary)]"}>
-        <CardContent>
-          <div className="stack">
-            <div className="edition-history__header">
-              <div className="cluster">
-                <Badge variant={edition.kind === "final" ? "secondary" : "outline"} className={edition.kind === "final" ? "min-h-6 bg-chart-2/15 px-2.5 text-chart-5" : "min-h-6 px-2.5 text-muted-foreground"}>{edition.kind === "final" ? "Definitiva" : "Prueba"}</Badge>
-                <Badge variant="outline" className="min-h-6 px-2.5 text-muted-foreground">{getEditionStatusLabel(edition.status)}</Badge>
-              </div>
+    <section className="edition-history" ref={listRef} tabIndex={-1} aria-label="Ediciones">
+      {editions.length > 0 && <table className="edition-history__table">
+        <caption className="sr-only">Listado de ediciones</caption>
+        <thead><tr>
+          <th scope="col">Nombre</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Estado</th>
+          <th scope="col"><span className="sr-only">Eliminar</span></th>
+        </tr></thead>
+        <tbody>
+          {editions.map((edition) => <tr key={edition.id} className="edition-history__row">
+            <th scope="row">
+              <a className="edition-history__link" href={`/ediciones/${edition.id}`}>
+                {edition.name}
+                <span className="edition-history__hint" aria-hidden="true"><span>Haz click para abrir</span></span>
+              </a>
+            </th>
+            <td>{edition.kind === "final" ? "Definitiva" : "Prueba"}</td>
+            <td>{getEditionStatusLabel(edition.status)}</td>
+            <td>
               <Button type="button" variant="ghost" size="icon" className="edition-history__delete" aria-label={`Eliminar edición ${edition.name}`} title={`Eliminar edición ${edition.name}`} onClick={() => confirmDeletion(edition)} disabled={busy}>
                 <Trash2 aria-hidden="true" />
               </Button>
-            </div>
-            <h2>{edition.name}</h2><p>{edition.year}</p>
-            <a href={`/ediciones/${edition.id}`} className={buttonVariants({ variant: "secondary" })}>Abrir edición</a>
-          </div>
-        </CardContent>
-      </Card>)}
+            </td>
+          </tr>)}
+        </tbody>
+      </table>}
       {!editions.length && <Card><CardContent><div className="stack"><h2>Todavía no hay ediciones</h2><p>{hasFamily ? "Crea una prueba para validar el flujo sin contactar a la familia." : "Crea primero la familia que participará en las ediciones."}</p></div></CardContent></Card>}
     </section>
     <CreateDialog ref={dialogRef} title="Eliminar edición" description={`Vas a eliminar permanentemente la edición «${selected?.name ?? ""}». Esta acción afecta a todos los administradores y no se puede deshacer.`} busy={busy}>
