@@ -2,8 +2,11 @@ import { browserDebug, debugRoute } from "./browser-debug";
 
 // This module is installed once per document by the shared layout.
 browserDebug("page.started", { route: debugRoute(location.pathname) });
-for (const event of ["pageshow", "pagehide", "online", "offline", "popstate", "astro:page-load", "astro:after-swap"]) {
+for (const event of ["pageshow", "pagehide", "online", "offline", "popstate"]) {
   window.addEventListener(event, () => browserDebug(`page.${event}`, { route: debugRoute(location.pathname), online: navigator.onLine }));
+}
+for (const event of ["astro:page-load", "astro:after-swap"]) {
+  document.addEventListener(event, () => browserDebug(`page.${event}`, { route: debugRoute(location.pathname), online: navigator.onLine }));
 }
 document.addEventListener("visibilitychange", () => browserDebug("page.visibility", { hidden: document.hidden }));
 window.addEventListener("error", () => browserDebug("runtime.error"), true);

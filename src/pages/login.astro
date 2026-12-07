@@ -54,7 +54,7 @@ const next = getSafeRedirectPath(Astro.url.searchParams.get("next"));
           </div>
         </div>
 
-        <form class="login-page__form" id="password-login-form" data-next={next}>
+        <form class="login-page__form" id="password-login-form" data-next={next} data-astro-reload>
           <label class="form-field">
             Email
             <Input
@@ -99,11 +99,16 @@ const next = getSafeRedirectPath(Astro.url.searchParams.get("next"));
 
 <script>
   import { browserDebug, debugFetch } from "@/lib/browser-debug";
-  const form = document.querySelector<HTMLFormElement>("#password-login-form");
-  const message = document.querySelector<HTMLElement>("#login-message");
-  const submitButton = document.querySelector<HTMLButtonElement>("#login-submit");
+  let cleanup = () => {};
+  function initializeLogin() {
+    cleanup();
+    const controller = new AbortController();
+    cleanup = () => controller.abort();
+    const form = document.querySelector<HTMLFormElement>("#password-login-form");
+    const message = document.querySelector<HTMLElement>("#login-message");
+    const submitButton = document.querySelector<HTMLButtonElement>("#login-submit");
 
-  if (form && message && submitButton) {
+    if (!form || !message || !submitButton) return;
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       browserDebug("auth.login_started");
@@ -128,10 +133,12 @@ const next = getSafeRedirectPath(Astro.url.searchParams.get("next"));
       try {
         const response = await debugFetch("/api/auth/login", {
           method: "POST",
+          signal: controller.signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password })
         });
         const payload = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+        if (controller.signal.aborted) return;
         if (response.ok && payload?.ok) {
           browserDebug("auth.login_succeeded");
           message.textContent = "Acceso correcto. Entrando...";
@@ -144,6 +151,7 @@ const next = getSafeRedirectPath(Astro.url.searchParams.get("next"));
         message.textContent = payload?.message ?? "No se pudo iniciar sesión.";
         message.dataset.state = "error";
       } catch {
+        if (controller.signal.aborted) return;
         browserDebug("auth.login_failed");
         message.textContent = "No se pudo iniciar sesión. Revisa la conexión y vuelve a intentarlo.";
         message.dataset.state = "error";
@@ -152,8 +160,10 @@ const next = getSafeRedirectPath(Astro.url.searchParams.get("next"));
         submitButton.removeAttribute("aria-busy");
         submitButton.textContent = "Entrar";
       }
-    });
+    }, { signal: controller.signal });
   }
+  document.addEventListener("astro:page-load", initializeLogin);
+  document.addEventListener("astro:before-swap", () => cleanup());
 </script>
 
 <style>

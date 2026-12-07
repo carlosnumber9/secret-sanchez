@@ -37,6 +37,14 @@ Prioridad máxima para código de dominio:
 - Progresión monotónica de estados de WhatsApp.
 - Contrato de renombrado individual: validación de entradas, nombres normalizados y propagación de errores de autorización o revisión.
 - Contrato de borrado de edición: UUID, confirmación explícita, rechazo de campos adicionales, identidad administrativa y respuesta sin datos internos.
+- Transiciones: preset de humo con deriva de 24 px, desenfoque y 450 ms, ambos tweens iniciados antes de completar
+  cualquiera de ellos, loader sin salida previa, generaciones, cancelación, fallos y movimiento reducido.
+- Capa visual saliente: reconstrucción pasiva sin islas ejecutables, IDs, valores de formulario ni atributos privados;
+  conservación de grid, dimensiones y scroll; montaje inerte y eliminación/vaciado inmediato.
+- Navegación con cambios pendientes: confirmación, limpieza de guardas y restauración del historial antes del router.
+- Revelación cliente: tokens solo en memoria por entrada, reemplazo de fragmentos, poda de ramas y limpieza de sesión.
+- Respuestas diferidas tras cambio de entrada o desmontaje: rechazo de receptores y navegaciones obsoletas, detención de
+  lotes y cooldown, exclusión de reentrada hasta finalizar la petición publicada y conservación de idempotencia.
 
 Las pruebas del sorteo deben repetir generaciones y validar invariantes, no afirmar una asignación aleatoria exacta.
 
@@ -90,6 +98,17 @@ También debe cubrir sesión ausente, grupo ajeno, token inválido y sorteo impo
 - Probar `/r` sin fragmento y con un token inexistente.
 - Para cambios de algoritmo, ejecutar casos pequeños e imposibles con datos controlados.
 - Para el borrado de ediciones, usar datos de prueba: revisar papelera en móvil/escritorio, cancelar con botón/Escape/clic fuera, confirmar, probar error recuperable y eliminar la última tarjeta. Verificar que el censo y otras ediciones siguen intactos y que los enlaces eliminados ya no abren; comprobar también el listado obsoleto cuando otro administrador ya borró la edición.
+- Para transiciones, comprobar salida y entrada solapadas de 450 ms con deriva corta y desenfoque entre secciones,
+  entrada inicial, fidelidad de la capa estática, ausencia de capas residuales tras finalizar/cancelar/logout, navegación rápida,
+  red fallida y movimiento reducido. En Familia probar cancelación y aceptación de enlaces, Atrás/Adelante y saltos de
+  varias entradas con contactos sucios o guardados pendientes; recarga y logout conservan el aviso nativo. En revelación,
+  probar fragmentos diferentes en `/r`, vuelta desde otra sección, errores/reintentos y pérdida deliberada del token
+  después de recarga o logout. Las pruebas unitarias no sustituyen esta comprobación del navegador real.
+- Con respuestas controladas lentas, volver de `/r#token` a una entrada sin token mientras se abre; no debe aparecer el
+  receptor anterior. Salir mientras se crea una edición no debe provocar una navegación posterior. Durante envíos,
+  cancelar y aceptar la salida con lote publicado y durante cooldown; al volver, esperar la petición anterior y exigir
+  actualización sin reanudación automática. Una petición publicada puede haber entregado mensajes aunque falle su
+  transporte. Probar también un fragmento en Familia seguido de Atrás con contactos sucios.
 
 ## CI implementada
 

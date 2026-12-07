@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Gift } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestReveal, RevealRequestError, type RevealPreparation } from "@/lib/reveal-client";
+import { revealMemory } from "@/lib/reveal-memory";
+import { createRevealRequests } from "@/lib/reveal-requests";
 import "./RevealGift.css";
 
 type RevealState =
@@ -19,28 +21,30 @@ export default function RevealGift() {
   const [state, setState] = useState<RevealState>({ status: "loading" });
   useEffect(() => { browserDebug("reveal.state", { status: state.status }); }, [state.status]);
   const token = useRef<string | null>(null);
-  const active = useRef<AbortController | null>(null);
+  const requests = useRef(createRevealRequests(() => ({
+    token: token.current, entry: window.history.state?.index,
+    path: window.location.pathname, search: window.location.search
+  })));
 
   const perform = useCallback(async (phase: "resolve" | "open", details?: RevealPreparation) => {
-    if (!token.current) { setState({ status: "invalid", message: "Este enlace no parece válido." }); return; }
-    active.current?.abort();
-    const controller = new AbortController();
-    active.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 12_000);
+    const request = requests.current.begin();
+    if (!request) { setState({ status: "invalid", message: "Este enlace no parece válido." }); return; }
+    const timeout = window.setTimeout(request.abort, 12_000);
     setState(phase === "resolve" ? { status: "loading" } : { status: "opening", details: details! });
     try {
       if (phase === "resolve") {
-        const data = await requestReveal("resolve", token.current, controller.signal);
-        if (active.current === controller) setState({ status: "ready", details: data });
+        const data = await requestReveal("resolve", request.token, request.signal);
+        if (request.isCurrent()) setState({ status: "ready", details: data });
       } else {
-        const data = await requestReveal("open", token.current, controller.signal);
-        if (active.current === controller) setState({ status: "open", details: details!, receiverName: data.receiverName });
+        const data = await requestReveal("open", request.token, request.signal);
+        if (request.isCurrent()) setState({ status: "open", details: details!, receiverName: data.receiverName });
       }
     } catch (error) {
       browserDebug("action.failed", { component: "RevealGift" });
-      if (active.current !== controller) return;
+      if (!request.isCurrent()) return;
       if (error instanceof RevealRequestError && error.invalid) {
         token.current = null;
+        revealMemory.forget(typeof request.entry === "number" ? request.entry : undefined);
         setState({ status: "invalid", message: error.message });
       } else {
         const message = error instanceof RevealRequestError ? error.message : "No se pudo conectar. Puedes volver a intentarlo.";
@@ -48,15 +52,39 @@ export default function RevealGift() {
       }
     } finally {
       window.clearTimeout(timeout);
-      if (active.current === controller) active.current = null;
+      request.finish();
     }
   }, []);
 
   useEffect(() => {
-    token.current ??= window.location.hash.replace(/^#/, "");
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    void perform("resolve");
-    return () => { active.current?.abort(); active.current = null; };
+    let entry: number | undefined;
+    const prepare = () => {
+      if (!/^\/r\/?$/.test(window.location.pathname)) return;
+      const index = window.history.state?.index as number | undefined;
+      if (!window.location.hash && entry === index && token.current !== null) return;
+      entry = index;
+      token.current = revealMemory.consume(index, window.location.hash);
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      void perform("resolve");
+    };
+    const suspend = () => {
+      requests.current.stop();
+      token.current = null;
+      setState({ status: "invalid", message: "Vuelve a abrir tu enlace secreto para consultar el regalo." });
+    };
+    prepare();
+    window.addEventListener("hashchange", prepare);
+    window.addEventListener("popstate", prepare);
+    window.addEventListener("reveal:navigation", prepare);
+    window.addEventListener("pagehide", suspend);
+    return () => {
+      window.removeEventListener("hashchange", prepare);
+      window.removeEventListener("popstate", prepare);
+      window.removeEventListener("reveal:navigation", prepare);
+      window.removeEventListener("pagehide", suspend);
+      requests.current.stop();
+      token.current = null;
+    };
   }, [perform]);
 
   if (state.status === "loading") return <section className="reveal-gift"><p role="status">Preparando tu regalo...</p></section>;

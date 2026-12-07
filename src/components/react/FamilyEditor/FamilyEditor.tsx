@@ -3,6 +3,7 @@ import { browserDebug, debugFetch } from "@/lib/browser-debug";
 import { Popover } from "@base-ui/react/popover";
 import { availableDeliveryChannel, normalizePhone } from "@/lib/contact";
 import { createSerialQueue } from "@/lib/serial-queue";
+import { registerNavigationGuard } from "@/lib/navigation-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -413,13 +414,17 @@ export default function FamilyEditor({ familyId, initialIslands, initialRevision
   }, [islands]);
 
   useEffect(() => {
+    const unregister = registerNavigationGuard(() => dirty);
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       if (!dirty) return;
       event.preventDefault();
       event.returnValue = "Hay cambios sin guardar.";
     };
     window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+    return () => {
+      unregister();
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+    };
   }, [dirty]);
 
   useEffect(() => {

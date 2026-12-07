@@ -27,6 +27,8 @@ flowchart LR
 - **Drag and drop:** dnd-kit en la isla React de `/familia`, con superficies ordenables anidadas para unidades y participantes.
 - **CSS:** tema y utilidades globales con CSS específico para layout y contenedores translúcidos.
 - **Three.js:** escena WebGL cliente del fondo 3D ambiental, cargada desde el layout base.
+- **GSAP:** disolución tipo humo con desplazamiento corto, opacidad y desenfoque, solapando salida y entrada del contenido principal,
+  coordinados con el router cliente de Astro.
 - **Supabase Auth:** email, contraseña y sesión.
 - **Supabase Postgres:** persistencia relacional.
 - **Drizzle ORM:** schema y acceso tipado a la base.
@@ -49,6 +51,56 @@ flowchart LR
 
 Las páginas deben preparar datos y componer vistas. No deben contener reglas complejas de sorteo o integración con
 proveedores.
+
+`BaseLayout` instala `ClientRouter` en todas las páginas. `src/lib/page-transitions.ts` envuelve el `loader` esperado
+de `astro:before-preparation`: obtiene el HTML SSR sin animar ni ocultar la página actual. Antes del swap síncrono
+captura una capa visual estática del `main` saliente y prepara el entrante; después monta la capa encima del nuevo
+contenido y debajo de la cabecera. `astro:page-load` inicia ambos tweens a la vez durante 450 ms.
+No se sustituye `event.swap` por una función asíncrona: la versión instalada de Astro no espera su resultado. Las
+animaciones visuales de Astro se desactivan; GSAP es el único motor de la transición. Abortos, generaciones de navegación,
+cambios de movimiento reducido y recuperación temporizada mantienen el contenido visible.
+
+`src/lib/view-transitions/config.ts` centraliza el preset seleccionado (`smoke`), las propiedades GSAP iniciales y
+finales de cada fase, tiempos, curvas y limpieza de estilos. `animation.ts` es el único adaptador GSAP y el controlador
+independiente recibe operaciones de preparación, animación y restauración, sin conocer el tipo de movimiento.
+La salida deriva 24 px a la derecha mientras desaparece y se desenfoca hasta 6 px; por detrás, la entrada parte de
+24 px a la izquierda, transparente y desenfocada, y alcanza su posición nítida. Ambas usan `power2.out` durante 450 ms;
+se limpian opacidad, transform y filter al terminar o cancelar.
+
+`snapshot.ts` reconstruye únicamente nodos visuales con estilos calculados para conservar flex/grid y el tamaño y
+scroll anteriores sin depender de la hoja de estilos entrante. No clona documentos, islas ni atributos de hidratación:
+los elementos personalizados y controles se sustituyen por nodos pasivos; se omiten scripts, ventanas modales,
+valores de formulario, IDs, atributos privados y URLs CSS. La capa es fija, inerte, `aria-hidden` y no intercepta
+eventos. El entrante es siempre el DOM real de Astro/React. La capa se vacía y elimina al completar la salida,
+cancelar, fallar, activar movimiento reducido, enviar logout o abandonar el documento. No conserva pseudo-elementos,
+imágenes ni superficies canvas/vídeo; la fidelidad visual requiere comprobación en navegador.
+
+`navigation-guard` intercepta enlaces internos e historial antes del router y expone `navigatePage` para las
+navegaciones programáticas. El editor de Familia registra y retira su comprobación de cambios pendientes junto al
+aviso nativo `beforeunload`. Cancelar `astro:before-preparation` no sirve para rechazar una salida: Astro lo interpreta
+como navegación nativa, por lo que la confirmación ocurre antes de entrar al router. Al cancelar un recorrido del
+historial, una segunda navegación restaura el índice y ambos eventos se ocultan al router para preservar su estado.
+
+Las islas React no usan `transition:persist`: se desmontan al cambiar de página y reciben datos SSR nuevos. Los scripts
+de login y Three.js se inicializan en `astro:page-load` y se limpian antes del swap. Los diagnósticos compartidos se
+instalan una vez y observan los eventos Astro en `document`. No existe un controlador cliente de tema que reiniciar:
+el footer oscuro utiliza CSS.
+
+El prefetch de Astro está desactivado explícitamente: las páginas privadas se solicitan al navegar y conservan
+`private, no-store`, sin precargas de rutas administrativas ni caché cliente de documentos. Login y logout conservan
+sus cambios de sesión de documento completo. Al restaurar un documento desde BFCache se fuerza una nueva lectura SSR.
+
+`async-lifetime` invalida callbacks al desmontar una isla y cancela las esperas, sin abortar ni declarar revertidas las
+mutaciones administrativas publicadas. `reveal-requests` invalida primero la petición anterior, también ante un token
+vacío, y comprueba identidad de petición, token, entrada, ruta y query antes de aplicar respuestas.
+
+El panel de envíos registra una exclusión en memoria por edición mediante `delivery-operation`: el lote HTTP publicado
+mantiene la exclusión hasta resolver o rechazar, aunque la isla desaparezca. Se detienen el bucle y el cooldown al salir;
+no hay refresh ni copia al portapapeles desde callbacks desmontados. Al remontar se conserva la clave/cursor del intento
+y se exige una lectura autorizada nueva después de finalizar la petición anterior. El registro no conserva datos de
+entregas, destinatarios ni tokens, no comparte estado entre peticiones SSR y desaparece al abandonar el documento.
+Los leases e idempotencia del servidor siguen siendo la autoridad para peticiones inciertas y concurrencia entre
+documentos; no se equipara el fin del transporte a ausencia de entrega.
 
 ### Aplicación
 
@@ -100,7 +152,12 @@ atravesar el límite del servidor.
 ### Revelación
 
 1. El participante abre `/r#token`.
-2. El cliente retira el fragmento y conserva el token en memoria; solicita preparación sin receptor.
+2. El cliente retira el fragmento sin borrar el estado de navegación de Astro y conserva el token solo en memoria,
+   indexado por entrada de historial; solicita preparación sin receptor. Un nuevo fragmento reemplaza el token de
+   esa entrada. La navegación cliente atrás/adelante puede prepararlo de nuevo, pero recargas y cambios de sesión
+   descartan esta memoria y requieren el enlace original. No se conservan preparaciones ni receptores entre páginas.
+   Los enlaces con otro fragmento en la misma ruta notifican a la isla después de actualizar el historial: `pushState`
+   no emite `hashchange` por sí solo, y Astro no ejecuta `astro:page-load` para ese cambio.
 3. El servidor busca por SHA-256 y comprueba la vigencia del intento.
 4. Una acción explícita de apertura obtiene el receptor y registra la primera apertura atómicamente.
 

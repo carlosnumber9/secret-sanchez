@@ -36,6 +36,53 @@ La barra superior muestra a la derecha el nombre del administrador conectado (`a
 
 La revelación utiliza un layout público separado y no muestra navegación administrativa.
 
+### Transiciones comunes
+
+El layout base instala `ClientRouter` de Astro para todas las vistas, incluidas Familia, login y revelación. Al cambiar
+de sección, GSAP disuelve una capa visual estática del `main` saliente como humo: deriva 24 px a la derecha,
+pierde opacidad y aumenta su desenfoque hasta 6 px. Simultáneamente, el nuevo `main` real aparece por detrás desde
+24 px a la izquierda, pasando de transparente y desenfocado a nítido en su posición final. Ambos movimientos duran
+450 ms con curva suave `power2.out`, sin esperar a que desaparezca el anterior. El contenedor común
+recorta el desbordamiento horizontal para no crear scroll durante el movimiento.
+Cabecera, footer y fondo no forman parte de la transición. La página anterior
+permanece visible mientras se solicita el HTML SSR nuevo; cada navegación sigue pasando por el middleware y no
+mantiene una caché cliente de páginas administrativas.
+
+El tipo de animación seleccionado, las propiedades GSAP de salida y entrada, sus duraciones y curvas y las propiedades
+que se limpian al finalizar viven únicamente en `src/lib/view-transitions/config.ts`. Para ajustar el movimiento o
+añadir otro preset se edita ese archivo; el router y los componentes no contienen llamadas GSAP particulares.
+
+La capa saliente conserva dimensiones, scroll y estilos de layout, pero no es otra isla React: es inerte, no contiene
+IDs ni atributos privados o valores de formularios y se elimina en cuanto termina su salida. No intercepta clics
+ni mantiene peticiones activas. La entrada inicial también usa el movimiento suave de entrada durante 450 ms.
+`prefers-reduced-motion` omite ambos efectos, incluso si cambia
+durante una transición. El contenido no se oculta mediante CSS inicial: sin JavaScript sigue visible y los enlaces
+mantienen navegación nativa. Al cancelar, solapar o fallar una navegación se eliminan los tweens y se recupera la
+visibilidad; una recuperación de seguridad evita que un error en scripts entrantes deje el contenido oculto.
+
+Familia conserva el aviso nativo para recargar, cerrar la pestaña o enviar el logout. Dentro del router, los enlaces y
+la navegación programática de la app piden confirmación si hay cambios o guardados pendientes. Al cancelar
+Atrás/Adelante se vuelve a la entrada original del historial antes de que Astro sustituya el contenido; no se guarda
+ni se descarta el borrador. Los formularios React siguen gestionando sus propias mutaciones, sin convertirse en
+navegaciones del router.
+
+El índice de referencia del historial se sincroniza también al navegar mediante enlaces y código, incluidos los
+fragmentos que Astro cambia sin emitir `astro:page-load`. No se actualiza durante la restauración de una salida
+cancelada.
+
+El login mantiene su petición de autenticación y su redirección de documento completo para estrenar la sesión SSR;
+el logout mantiene su POST nativo. Estas mutaciones de sesión no retrasan el envío con un fundido de salida; su
+destino sí usa la entrada común. Una restauración desde la caché de documentos del navegador fuerza una nueva
+lectura SSR, sin reutilizar una pantalla administrativa de una sesión anterior.
+
+Los cambios de fragmento dentro de una misma página no son cambios de sección y no llevan fundido. En `/r`, otro
+fragmento prepara el nuevo regalo sin conservar el receptor anterior. El token se retira conservando el índice de
+Astro y solo queda en una tabla en memoria asociada a esa entrada: Atrás/Adelante dentro del documento puede volver a
+prepararlo, pero nunca guarda tokens ni datos del receptor en `history.state`, `sessionStorage` o `localStorage`.
+Se descartan las entradas futuras al crear otra rama del historial y toda la memoria al salir del documento,
+visitar login o enviar logout. Recargar, restaurar un documento o volver tras autenticar requiere abrir de nuevo el
+enlace original con su fragmento.
+
 Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «Para cualquier consulta, puedes contactar con Carlos Pinedo Sánchez.». En administración, el cierre de sesión se muestra justo encima como un icono sin borde ni fondo, con foco visible y tooltip «Cerrar sesión». No aparece en el navbar ni en las páginas públicas.
 
 ## Responsabilidad de cada pantalla
@@ -67,7 +114,7 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 - Editar email y teléfono en sus campos y guardarlos al perder foco solo cuando cambió el valor. El teléfono acepta espacios, guiones, paréntesis y prefijo `00`, que se normalizan a formato internacional con `+`; no se infiere el país de un número local. Los campos tienen etiquetas persistentes «Email» y «Teléfono», con «Opcional» como placeholder. La ayuda exterior explica el prefijo internacional y muestra un ejemplo al enfocar el teléfono; los errores aparecen junto al campo. Tras guardar se muestra durante tres segundos una marca verde local, también anunciada como estado accesible; un fallo mantiene el borrador y permite reintentar desde el propio campo.
 - Editar los nombres de personas y unidades al pulsarlos: caja con el nombre actual y tick verde a la derecha. Clic fuera o Escape cancela sin aviso; el tick o Intro guarda solo ese nombre en base de datos y vuelve a texto al completar. Durante la petición muestra un spinner y bloquea los controles y tiradores de la familia. El editor de nombres de familiares tiene un ancho máximo de 13 rem, también para bebés. En móvil, la edición desplaza temporalmente las acciones a una línea inferior para conservar un ancho de entrada legible. Un error conserva la edición y permite reintentar. No hay botones de lápiz separados: el propio nombre incluye una pequeña indicación de edición, subrayado al pasar el cursor y foco visible. Tras guardar, aparece durante tres segundos una marca local de confirmación.
 - Guardar altas, preferencias, cambios de bebé y borrados confirmados al ejecutar cada acción, y posiciones y cambios de unidad al soltar una persona. No hay botón de guardado global. Las peticiones se serializan y usan la última revisión confirmada, aplicando cada cambio sobre el censo ya guardado; los contactos que siguen en edición no se incluyen hasta perder foco o pulsar su preferencia. Un fallo conserva el texto del contacto para reintentar; un movimiento fallido restaura la disposición guardada.
-- Advertir con el diálogo nativo del navegador antes de abandonar la ruta cuando hay contactos modificados sin guardar o peticiones en curso.
+- Advertir antes de abandonar la ruta cuando hay contactos modificados sin guardar o peticiones en curso: confirmación del router para enlaces e historial y diálogo nativo para abandonar el documento.
 - Reordenar desde un borde izquierdo punteado tanto las filas de personas como las cabeceras de unidades, con soporte de ratón, touch y teclado. El borde completo actúa como botón accesible y tirador de 24 px de ancho, con indicador de agarre al pasar el cursor o recibir foco y tooltip descriptivo; las personas pueden cambiar de unidad y soltarse también en unidades vacías.
 - Mostrar durante el arrastre un preview específico para la unidad o persona, indicar el destino válido y restaurar la disposición anterior si la operación se cancela o termina fuera de un destino.
 - Reordenar unidades únicamente para organizar la vista actual, sin persistir ese orden; el orden y la unidad de las personas sí se guardan al soltarlas.
@@ -97,6 +144,14 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 - Copia de respaldo sin revelar el receptor.
 - Reintento individual y masivo con feedback.
 - Diferenciar falta de contacto, pendiente, enviado, entregado y fallido.
+- Advertir al abandonar el panel con un envío activo. Si se confirma la salida, detener los lotes aún no publicados y
+  cancelar la espera del proveedor; un lote ya publicado puede seguir enviando mensajes en servidor y no se considera
+  cancelado. Al volver, no iniciar otra operación de esa edición mientras la petición anterior siga pendiente; después
+  exigir «Actualizar estados» antes de enviar. La clave de idempotencia y el cursor del intento se conservan solo en
+  memoria para reintentar la misma operación sin inventar otra clave al remontar la isla.
+- No reanudar automáticamente al volver. Un fallo de transporte no demuestra ausencia de entrega y el reenvío explícito
+  de resultados inciertos sigue requiriendo comprobarlos; la exclusión cliente no sustituye los bloqueos del servidor
+  ni coordina otras pestañas o documentos.
 
 ### Revelación
 
@@ -192,6 +247,11 @@ En envíos, Email y WhatsApp muestran estados independientes. Juan puede selecci
 
 La revelación distingue tokens rechazados de fallos temporales. Conserva el token únicamente en memoria después de retirarlo del fragmento y ofrece reintento tanto al preparar como al abrir. Cada petición tiene un timeout de 12 segundos y se cancela al desmontar; no guarda el token en almacenamiento del navegador.
 
+Cada petición pública queda ligada a su token, entrada del historial y ruta original. Cambiar a una entrada sin token
+invalida primero la petición anterior, incluso si su transporte responde después de abortar; una respuesta tardía no
+puede mostrar el receptor en otra entrada. Las respuestas de creación de edición tampoco navegan ni actualizan la
+interfaz después de desmontar su formulario. Esto no revierte una creación que el servidor ya haya aceptado.
+
 El editor de reglas y exclusiones no se muestra en la edición. Las reglas guardadas siguen aplicándose y el endpoint administrativo se conserva. Las ediciones archivadas y con intento vigente muestran los controles de participantes bloqueados. El envío informa progreso por lotes y separa resultados inciertos de errores confirmados.
 
 ## Actualización de datos sin recargar la página
@@ -200,4 +260,5 @@ La creación inicial de familia obtiene el censo actualizado y muestra el editor
 
 El panel de envíos consulta los estados del servidor al terminar cada operación de envío, también cuando hubo errores o lotes parcialmente procesados. Conserva el resumen y las selecciones que sigan existiendo, libera los controles y permite «Actualizar estados» para consultar entregas y aperturas posteriores. Si falla la lectura, bloquea nuevos envíos hasta actualizar los datos; reintentar esa lectura no envía mensajes. Si ya no hay reparto vigente, lo indica y deshabilita envíos. La copia de enlaces permanece como acción independiente.
 
-Estas operaciones no recargan el documento ni reinician la consola. El login y la creación de una edición mantienen sus navegaciones a otra ruta.
+Estas operaciones no recargan el documento ni reinician la consola. La creación de una edición navega con el router y
+el fundido compartido; el login conserva la navegación de documento completo para renovar la sesión SSR.

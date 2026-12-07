@@ -9,14 +9,20 @@ const { animated = true } = Astro.props;
 
 <script>
   import { browserDebug } from "@/lib/browser-debug";
-  const root = document.querySelector<HTMLElement>("[data-three-gift-background]");
-  if (root?.dataset.animated === "true") {
+  let cleanup = () => {};
+  function initializeBackground() {
+    cleanup();
+    cleanup = () => {};
+    const root = document.querySelector<HTMLElement>("[data-three-gift-background]");
+    if (root?.dataset.animated !== "true") return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const smallScreen = window.matchMedia("(max-width: 640px)");
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     let dispose: (() => void) | undefined;
     let generation = 0;
     let suspended = false;
+    let idle: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     async function update() {
       const current = ++generation;
       dispose?.();
@@ -34,15 +40,28 @@ const { animated = true } = Astro.props;
       } catch { browserDebug("background.failed"); /* The static gift remains available without WebGL. */ }
     }
     function schedule() {
-      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(() => void update(), { timeout: 2000 });
-      else window.setTimeout(() => void update(), 300);
+      if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(() => void update(), { timeout: 2000 });
+      else timer = setTimeout(() => void update(), 300);
     }
-    reducedMotion.addEventListener("change", () => void update());
-    smallScreen.addEventListener("change", () => void update());
-    window.addEventListener("pagehide", () => { suspended = true; generation++; dispose?.(); dispose = undefined; });
-    window.addEventListener("pageshow", (event) => { if (event.persisted) { suspended = false; schedule(); } });
+    const updatePreferences = () => void update();
+    reducedMotion.addEventListener("change", updatePreferences);
+    smallScreen.addEventListener("change", updatePreferences);
+    cleanup = () => {
+      suspended = true;
+      generation++;
+      dispose?.();
+      dispose = undefined;
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      clearTimeout(timer);
+      reducedMotion.removeEventListener("change", updatePreferences);
+      smallScreen.removeEventListener("change", updatePreferences);
+    };
     schedule();
   }
+  document.addEventListener("astro:page-load", initializeBackground);
+  document.addEventListener("astro:before-swap", () => cleanup());
+  window.addEventListener("pagehide", () => cleanup());
+  window.addEventListener("pageshow", (event) => { if (event.persisted) initializeBackground(); });
 </script>
 
 <style>

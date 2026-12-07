@@ -2,6 +2,8 @@ import { useBrowserDebug } from "@/lib/use-browser-debug";
 import { browserDebug, debugFetch } from "@/lib/browser-debug";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { navigatePage } from "@/lib/navigation-guard";
+import { createAsyncLifetime } from "@/lib/async-lifetime";
 import { CalendarPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import CreateDialog from "../CreateDialog/CreateDialog";
@@ -20,6 +22,14 @@ export default function EditionCreateForm({ familyId, initiallyOpen = false }: P
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const lifetime = useRef(createAsyncLifetime());
+
+  useEffect(() => {
+    lifetime.current.activate();
+    const stop = () => lifetime.current.dispose();
+    window.addEventListener("pagehide", stop);
+    return () => { window.removeEventListener("pagehide", stop); stop(); };
+  }, []);
 
   useEffect(() => {
     if (initiallyOpen && !dialogRef.current?.open) dialogRef.current?.showModal();
@@ -33,6 +43,8 @@ export default function EditionCreateForm({ familyId, initiallyOpen = false }: P
   async function submit(event: React.SyntheticEvent<HTMLFormElement>) {
     browserDebug("action.started", { component: "EditionCreateForm", action: "submit" });
     event.preventDefault();
+    const completion = lifetime.current.capture();
+    if (!completion.isCurrent()) return;
     setBusy(true);
     setMessage("");
     try {
@@ -42,9 +54,11 @@ export default function EditionCreateForm({ familyId, initiallyOpen = false }: P
         body: JSON.stringify({ familyId, name, year, kind })
       });
       const payload = await response.json() as { ok: boolean; message?: string; data?: { id: string } };
+      if (!completion.isCurrent()) return;
       if (!response.ok || !payload.data) throw new Error(payload.message);
-      window.location.assign(`/ediciones/${payload.data.id}`);
+      await navigatePage(`/ediciones/${payload.data.id}`, completion.isCurrent);
     } catch (error) {
+      if (!completion.isCurrent()) return;
       browserDebug("action.failed", { component: "EditionCreateForm" });
       setMessage(error instanceof Error && error.message ? error.message : "No se pudo crear la edición.");
       setBusy(false);

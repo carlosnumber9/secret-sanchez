@@ -4,7 +4,10 @@ import { browserDebug, debugFetch } from "@/lib/browser-debug";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Copy, Mail, MessageCircle, RefreshCw, Send } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createAsyncLifetime } from "@/lib/async-lifetime";
+import { deliveryOperation, runDeliveryBatches } from "@/lib/delivery-operation";
+import { registerNavigationGuard } from "@/lib/navigation-guard";
 import "./DeliveryStatusPanel.css";
 
 type DeliveryStatus = "sent" | "pending" | "failed" | "delivered" | "read" | "missing" | "skipped" | "unknown";
@@ -29,38 +32,71 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
   useBrowserDebug("DeliveryStatusPanel");
   const [deliveries, setDeliveries] = useState(initialDeliveries);
   const [hasDraw, setHasDraw] = useState(true);
-  const [refreshError, setRefreshError] = useState(false);
+  const [refreshFailed, setRefreshError] = useState(false);
   const busyRef = useRef(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const attempt = useRef<{ signature: string; key: string; cursor: number; drawId?: string } | null>(null);
+  const [localBusy, setBusy] = useState(false);
+  const operation = deliveryOperation(editionId);
+  const { busy: sharedBusy, needsRefresh } = useSyncExternalStore(operation.subscribe, operation.snapshot, operation.serverSnapshot);
+  const busy = localBusy || sharedBusy;
+  const refreshError = refreshFailed || needsRefresh;
+  const attempt = operation.attempt;
+  const lifetime = useRef(createAsyncLifetime());
+
+  useEffect(() => {
+    lifetime.current.activate();
+    const unregister = registerNavigationGuard(operation.isBusy);
+    const stop = () => {
+      lifetime.current.dispose();
+      if (operation.isBusy()) operation.interrupt();
+    };
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      if (!operation.isBusy()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => {
+      unregister();
+      window.removeEventListener("pagehide", stop);
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      stop();
+    };
+  }, [operation]);
 
   async function refresh() {
+    const completion = lifetime.current.capture();
     try {
       const data = await refreshData<{ deliveries: Delivery[]; drawId: string | null }>(`/api/admin/editions/${editionId}/deliveries`);
+      if (!completion.isCurrent()) return;
       if (!data.drawId || (attempt.current?.drawId && attempt.current.drawId !== data.drawId)) attempt.current = null;
       setDeliveries(data.deliveries);
       setHasDraw(Boolean(data.drawId));
       setSelected(current => current.filter(id => data.deliveries.some(delivery => delivery.id === id)));
       setRefreshError(false);
+      operation.refreshed();
       browserDebug("notification.refreshed", { count: data.deliveries.length });
     } catch {
+      if (!completion.isCurrent()) return;
       setRefreshError(true);
       browserDebug("notification.refresh_failed");
     }
   }
 
   async function refreshOnly() {
-    if (busyRef.current) return;
+    if (busyRef.current || operation.isBusy()) return;
+    const completion = lifetime.current.capture();
     busyRef.current = true;
     setBusy(true);
     try { await refresh(); }
-    finally { busyRef.current = false; setBusy(false); }
+    finally { if (completion.isCurrent()) { busyRef.current = false; setBusy(false); } }
   }
 
   async function send(mode: "pending" | "failed" | "force", scope: "all" | "selected" = "all") {
-    if (busyRef.current || refreshError || !hasDraw) return;
+    if (busyRef.current || operation.isBusy() || refreshError || !hasDraw) return;
+    const completion = lifetime.current.capture();
     browserDebug("action.started", { component: "DeliveryStatusPanel", action: "send" });
     if (scope === "selected" && !selected.length) { setMessage("Selecciona al menos una entrega."); return; }
     const uncertainSelection = mode === "force" && deliveries.some(delivery => selected.includes(delivery.id) && (delivery.emailStatus === "unknown" || delivery.whatsappStatus === "unknown"));
@@ -69,6 +105,8 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
       : "Esto enviará mensajes reales a la familia. ¿Quieres continuar?")
       + (uncertainSelection ? "\nHay envíos con resultado incierto que podrían haber llegado. Reenviarlos puede duplicar mensajes. ¿Has comprobado su estado antes de continuar?" : "");
     if (!window.confirm(warning)) { browserDebug("notification.cancelled"); return; }
+    const release = operation.acquire();
+    if (!release || !completion.isCurrent()) { release?.(); return; }
     browserDebug("notification.confirmed", { mode, scope, selectedCount: selected.length, testMode });
     const signature = JSON.stringify({ mode, scope, selected: [...selected].sort() });
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID(), cursor: 0 };
@@ -78,40 +116,51 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
     try {
       let totals = { sent: 0, failed: 0, unknown: 0, skipped: 0 };
       let throttles = 0;
-      for (;;) {
+      const completed = await runDeliveryBatches(completion, async () => {
         const response = await debugFetch(`/api/admin/editions/${editionId}/notifications/send`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ mode, scope, assignmentIds: scope === "selected" ? selected : undefined, confirmed: true, idempotencyKey: attempt.current!.key, cursor: attempt.current!.cursor, drawId: attempt.current!.drawId })
         });
         const payload = await response.json() as { message?: string; data?: { sent: number; failed: number; skipped: number; unknown: number; drawId: string; nextCursor: number | null; retryAfterSeconds: number; processed: number; total: number } };
+        if (!completion.isCurrent()) return null;
         if (!response.ok || !payload.data) throw new Error(payload.message);
         const data = payload.data;
         browserDebug("notification.batch", { sent: data.sent, failed: data.failed, unknown: data.unknown, skipped: data.skipped, processed: data.processed, total: data.total, retryAfterSeconds: data.retryAfterSeconds });
         attempt.current!.drawId = data.drawId;
         totals = { sent: totals.sent + data.sent, failed: totals.failed + data.failed, unknown: totals.unknown + data.unknown, skipped: totals.skipped + data.skipped };
         setMessage(`Procesadas ${data.processed}/${data.total} entregas. ${totals.sent} enviadas.`);
-        if (data.nextCursor === null) break;
+        if (data.nextCursor === null) return null;
         attempt.current!.cursor = data.nextCursor;
         if (data.retryAfterSeconds) {
           if (++throttles > 3) throw new Error("El proveedor sigue limitando envíos. Espera y vuelve a intentar la misma operación.");
-          await new Promise((resolve) => setTimeout(resolve, data.retryAfterSeconds * 1000));
+          return data.retryAfterSeconds * 1000;
         }
-      }
+        return 0;
+      });
+      if (!completed) return;
       browserDebug("notification.completed", totals);
       attempt.current = null;
       setMessage(`${totals.sent} enviados, ${totals.failed} fallidos, ${totals.unknown} con resultado incierto y ${totals.skipped} omitidos.`);
     } catch (error) {
+      if (!completion.isCurrent()) return;
       browserDebug("action.failed", { component: "DeliveryStatusPanel" });
       setMessage(error instanceof Error && error.message ? error.message : "No se pudieron procesar los envíos.");
     } finally {
-      await refresh();
-      busyRef.current = false;
-      setBusy(false);
+      try {
+        if (completion.isCurrent()) await refresh();
+      } finally {
+        release();
+        if (completion.isCurrent()) {
+          busyRef.current = false;
+          setBusy(false);
+        }
+      }
     }
   }
 
   async function copyLink(delivery: Delivery) {
-    if (busyRef.current) return;
+    if (busyRef.current || operation.isBusy()) return;
+    const completion = lifetime.current.capture();
     browserDebug("action.started", { component: "DeliveryStatusPanel", action: "copyLink" });
     busyRef.current = true;
     setBusy(true);
@@ -123,15 +172,18 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
         body: JSON.stringify({ assignmentId: delivery.id })
       });
       const payload = await response.json() as { ok: boolean; message?: string; data?: { revealUrl: string } };
+      if (!completion.isCurrent()) return;
       if (!response.ok || !payload.data) throw new Error(payload.message);
       await navigator.clipboard.writeText(payload.data.revealUrl);
+      if (!completion.isCurrent()) return;
       browserDebug("notification.link_copied");
       setMessage(`Enlace de ${delivery.name} copiado.`);
     } catch {
+      if (!completion.isCurrent()) return;
       browserDebug("action.failed", { component: "DeliveryStatusPanel" });
       setMessage("No se pudo preparar o copiar el enlace.");
     }
-    finally { busyRef.current = false; setBusy(false); }
+    finally { if (completion.isCurrent()) { busyRef.current = false; setBusy(false); } }
   }
 
   return <section className="stack">
@@ -139,7 +191,8 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
     <p>En email, «Enviado» confirma que el correo fue aceptado para envío. La apertura del enlace se muestra por separado.</p>
     {deliveries.some(delivery => delivery.emailStatus === "unknown" || delivery.whatsappStatus === "unknown") && <p>Los envíos con resultado incierto requieren revisión antes de usar «Reenviar seleccionados». No se reintentan automáticamente.</p>}
     {!hasDraw && <p role="status">Ya no hay un reparto vigente. Vuelve a la edición para preparar uno nuevo.</p>}
-    {refreshError && <p role="alert">No se pudieron actualizar los estados. Actualiza los datos antes de iniciar otro envío.</p>}
+    {refreshFailed && <p role="alert">No se pudieron actualizar los estados. Actualiza los datos antes de iniciar otro envío.</p>}
+    {needsRefresh && <p role="status">La operación anterior se detuvo al salir de la página. El lote ya enviado al servidor puede seguir procesándose. Espera a que termine y actualiza los estados antes de continuar; no se reanuda automáticamente.</p>}
     <div className="cluster cluster--actions">
       <Button disabled={busy || refreshError || !hasDraw} type="button" onClick={() => send("pending")}><Send size={18} />Enviar pendientes</Button>
       <Button disabled={busy || refreshError || !hasDraw} variant="secondary" type="button" onClick={() => send("failed")}><RefreshCw size={18} />Reintentar fallidos</Button>
