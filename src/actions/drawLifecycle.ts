@@ -27,7 +27,7 @@ export async function generateEditionDraw(input: { editionId: string; generatedB
   return observe("draw.generation", { editionId: input.editionId }, async () => {
     return tracedTransaction(async (tx) => {
       logStage("lock");
-      const owned = await lockOwnedEdition(tx, input.generatedByAdminId, input.editionId);
+      await lockOwnedEdition(tx, input.generatedByAdminId, input.editionId);
       const [existing] = await tx.select({ id: draws.id }).from(draws)
         .where(and(eq(draws.editionId, input.editionId), ne(draws.status, "revoked"))).limit(1);
       if (existing) throw new AppError(409, "DRAW_ALREADY_EXISTS", "Ya existe un reparto vigente para esta edición.");

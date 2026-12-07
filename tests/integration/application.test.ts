@@ -547,8 +547,7 @@ test("non-production WhatsApp delivery redirects to the configured safe number i
     });
     assert.equal(result.sent, data.people.length);
     assert.equal(recipients.length, data.people.length);
-    assert.ok(recipients.every(phone => phone === safePhone));
-    assert.ok(snapshotPhones.every(phone => !recipients.includes(phone)));
+    assert.deepEqual(recipients, snapshotPhones.map(() => safePhone));
   } finally {
     if (original.appEnv === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = original.appEnv;
     if (original.vercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = original.vercelEnv;
