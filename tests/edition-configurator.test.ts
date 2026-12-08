@@ -74,6 +74,13 @@ test("unit tables scroll locally with opaque sticky headers and double-size nati
   assert.match(styles, /input:focus-visible/);
 });
 
+test("unit tables allow vertical scroll chaining to the page while containing horizontal gestures", async () => {
+  const styles = await readFile(stylesUrl, "utf8");
+
+  assert.match(styles, /\.edition-configurator__table-scroll \{[^}]*overscroll-behavior-x: contain;[^}]*overscroll-behavior-y: auto;/);
+  assert.doesNotMatch(styles, /overscroll-behavior:\s*(contain|none)/);
+});
+
 test("member names stay visible during horizontal scrolling below the sticky corner and saving veil", async () => {
   const styles = await readFile(stylesUrl, "utf8");
 
