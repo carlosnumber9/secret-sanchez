@@ -6,6 +6,6 @@ import { editionView } from "@/lib/admin-view-models";
 
 const state = editionView(await getEditionAppState(Astro.locals.admin.id, Astro.params.id!));
 ---
-<AdminLayout title={state.edition.name}>
+<AdminLayout title={state.edition.name} shellClass="edition-detail-shell">
   <EditionWorkspace client:load initialState={state} />
 </AdminLayout>

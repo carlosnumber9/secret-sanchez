@@ -1,0 +1,34 @@
+@media (max-width: 720px) {
+  .page-shell.edition-detail-shell {
+    padding-inline: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .edition-detail-shell > *,
+  .edition-detail-shell .edition-workspace__content,
+  .edition-detail-shell .edition-workspace__section {
+    min-width: 0;
+  }
+
+  .edition-detail-shell .edition-workspace__card {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .edition-detail-shell .edition-workspace__content {
+    padding: 0;
+  }
+
+  .edition-detail-shell .edition-workspace__heading,
+  .edition-detail-shell .edition-workspace__actions,
+  .edition-detail-shell .edition-workspace__section > h2,
+  .edition-detail-shell .edition-workspace__section > p,
+  .edition-detail-shell .edition-workspace__content--inset {
+    padding-inline: 1rem;
+    overflow-wrap: anywhere;
+  }
+}

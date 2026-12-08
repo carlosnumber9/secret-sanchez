@@ -5,15 +5,16 @@ import BaseLayout from "./BaseLayout.astro";
 interface Props {
   title: string;
   eyebrow?: string;
+  shellClass?: string;
 }
 
-const { title, eyebrow } = Astro.props;
+const { title, eyebrow, shellClass } = Astro.props;
 ---
 
 <BaseLayout title={`${title} | Secret Sánchez`} showLogout showSimulationLinks animatedBackground={false}>
   <Header />
   <main>
-    <div class="page-shell page-stack">
+    <div class:list={["page-shell", "page-stack", shellClass]}>
       {eyebrow && <p class="muted">{eyebrow}</p>}
       <slot />
     </div>

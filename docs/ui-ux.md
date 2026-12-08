@@ -136,6 +136,7 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 - Participa, Regala, Recibe y canales se actualizan inmediatamente de forma optimista; un rechazo del servidor restaura el valor anterior y muestra el error. Durante cualquier guardado se bloquean todos los controles de esa unidad, con exclusión síncrona de peticiones solapadas, estado accesible y un velo blanco muy tenue que pulsa recortado al contenedor redondeado. Con movimiento reducido el velo queda estático. Las demás unidades siguen siendo interactivas; no hay bloqueo ni velo global. El foco vuelve al control tras guardar si el navegador lo perdió al deshabilitarlo y no se ha movido a otro elemento.
 - Solicitar confirmación al generar, revocar o borrar.
 - Al desplazar horizontalmente la tabla de una unidad, la columna de nombres permanece fija a la izquierda con fondo opaco. La celda «Nombre» queda fija en ambos ejes, por encima de las filas y del resto de cabeceras; el velo de guardado sigue cubriendo toda la unidad.
+- Solo en el detalle `/ediciones/[id]`, hasta 720 px se elimina el gutter exterior y se aplanan las tarjetas de participantes, reversión e intentos anulados y los paneles de unidad: sin superficies, radios ni padding anidado. Las tablas ocupan todo el ancho de la pantalla, con desplazamiento local en ambos ejes y sin ensanchar la página; los textos, títulos y acciones mantienen 1 rem lateral. Se conserva el separador superior de color de cada unidad, las cabeceras y nombres fijos y el velo recortado a su unidad. En escritorio y en las demás rutas no cambia la composición.
 - No mostrar el mapa completo de asignaciones.
 - Tras completar, dirigir al panel de envíos.
 
@@ -178,14 +179,14 @@ shadcn. `Button`, `Card` y `StatusBadge` conservan wrappers Astro para las pági
 
 ## Ritmo y composición
 
-- `page-shell` controla el ancho máximo y el gutter lateral fluido de todas las páginas.
+- `page-shell` controla el ancho máximo y el gutter lateral fluido de las páginas, salvo el detalle de edición hasta 720 px, que deja las tablas de borde a borde.
 - `page-stack` separa cabecera de página, acciones y contenido principal; `stack` se reserva para contenido interno.
 - Las superficies usan `CardContent` o `--surface-padding`; no se inserta contenido directamente contra el borde de
-  una tarjeta.
+  una tarjeta, salvo las superficies aplanadas del detalle de edición móvil descritas arriba.
 - Los formularios mantienen etiqueta, control, ayuda, acción y feedback en ese orden.
 - Las acciones primarias alcanzan al menos 40–44 px de altura y ocupan todo el ancho disponible en móvil cuando
   compiten por espacio.
-- Las filas y paneles conservan un padding mínimo de 16 px en móvil y aumentan de forma fluida en escritorio.
+- Las filas y paneles conservan un padding mínimo de 16 px en móvil y aumentan de forma fluida en escritorio; las tablas del detalle de edición móvil eliminan el padding exterior de sus paneles.
 - La navegación móvil se desplaza horizontalmente en una sola línea para evitar saltos de altura impredecibles.
 - Los estados asíncronos deshabilitan su acción, exponen feedback textual y usan regiones `aria-live` cuando procede.
 

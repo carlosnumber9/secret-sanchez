@@ -4,6 +4,8 @@ import test from "node:test";
 
 const componentUrl = new URL("../src/components/react/EditionConfigurator/EditionConfigurator.tsx", import.meta.url);
 const stylesUrl = new URL("../src/components/react/EditionConfigurator/EditionConfigurator.css", import.meta.url);
+const workspaceUrl = new URL("../src/components/react/EditionWorkspace/EditionWorkspace.tsx", import.meta.url);
+const workspaceStylesUrl = new URL("../src/components/react/EditionWorkspace/EditionWorkspace.css", import.meta.url);
 const options = ["Participa", "Regala a adultos", "Recibe de adultos", "Regala a bebés", "Email", "WhatsApp"];
 
 test("edition units use semantic tables with uniquely named checkbox options", async () => {
@@ -79,4 +81,56 @@ test("member names stay visible during horizontal scrolling below the sticky cor
   assert.match(styles, /\.edition-configurator__table thead th \{[^}]*top: 0;[^}]*z-index: 2;/);
   assert.match(styles, /\.edition-configurator__table thead th:first-child \{[^}]*z-index: 3;/);
   assert.match(styles, /\.edition-configurator__saving-veil \{[^}]*z-index: 4;/);
+});
+
+test("only edition detail opts into the optional admin shell hook", async () => {
+  const [layout, detail, draw, deliveries] = await Promise.all([
+    readFile(new URL("../src/layouts/AdminLayout.astro", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/ediciones/[id]/index.astro", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/ediciones/[id]/sorteo.astro", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/ediciones/[id]/envios.astro", import.meta.url), "utf8")
+  ]);
+
+  assert.match(layout, /shellClass\?: string/);
+  assert.match(layout, /class:list=\{\["page-shell", "page-stack", shellClass\]\}/);
+  assert.match(detail, /<AdminLayout[^>]*shellClass="edition-detail-shell"/);
+  assert.doesNotMatch(draw + deliveries, /edition-detail-shell/);
+});
+
+test("mobile edition detail flattens all outer cards without changing desktop or shared Card styles", async () => {
+  const [component, styles] = await Promise.all([
+    readFile(workspaceUrl, "utf8"),
+    readFile(workspaceStylesUrl, "utf8")
+  ]);
+
+  assert.match(component, /import "\.\/EditionWorkspace\.css"/);
+  const cards = component.match(/<Card className="[^"]*"/g) ?? [];
+  assert.equal(cards.length, 3);
+  assert.ok(cards.every(card => card.includes("edition-workspace__card")));
+  const contents = component.match(/<CardContent className="[^"]*"/g) ?? [];
+  assert.equal(contents.length, 3);
+  assert.ok(contents.every(content => content.includes("edition-workspace__content")));
+  assert.equal(contents.filter(content => content.includes("edition-workspace__content--inset")).length, 2);
+  assert.match(styles, /^@media \(max-width: 720px\) \{/);
+  assert.match(styles, /\.page-shell\.edition-detail-shell \{[^}]*padding-inline: 0;[^}]*grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(styles, /\.edition-detail-shell > \*,[\s\S]*min-width: 0;/);
+  assert.match(styles, /\.edition-detail-shell \.edition-workspace__card \{[^}]*padding: 0;[^}]*border: 0;[^}]*border-radius: 0;[^}]*background: transparent;[^}]*box-shadow: none;[^}]*backdrop-filter: none;/);
+  assert.match(styles, /\.edition-detail-shell \.edition-workspace__content \{[^}]*padding: 0;/);
+  assert.match(styles, /\.edition-workspace__heading,[\s\S]*\.edition-workspace__actions,[\s\S]*\.edition-workspace__section > h2,[\s\S]*\.edition-workspace__section > p,[\s\S]*\.edition-workspace__content--inset \{[^}]*padding-inline: 1rem;/);
+  assert.doesNotMatch(styles, /100vw|calc\(|!important|overflow:\s*(hidden|visible)|\[data-slot/);
+});
+
+test("mobile units remove nested insets but retain the colored separator, local clipping and table scrolling", async () => {
+  const [component, styles] = await Promise.all([
+    readFile(componentUrl, "utf8"),
+    readFile(stylesUrl, "utf8")
+  ]);
+  const mobile = styles.slice(styles.indexOf("@media (max-width: 720px)"), styles.indexOf("@media (prefers-reduced-motion"));
+
+  assert.match(mobile, /\.edition-detail-shell \.edition-configurator__island \{[^}]*padding: var\(--space-md\) 0 0;[^}]*border-inline: 0;[^}]*border-bottom: 0;[^}]*border-radius: 0;[^}]*background: transparent;/);
+  assert.match(mobile, /\.edition-configurator__summary,[\s\S]*\.edition-configurator > p,[\s\S]*\.edition-configurator__island > \.cluster \{[^}]*padding-inline: 1rem;/);
+  assert.match(styles, /\.edition-configurator__island \{[^}]*overflow: hidden;[^}]*border-top: 4px solid;/);
+  assert.match(component, /style=\{\{ borderTopColor: island\.color/);
+  assert.match(styles, /\.edition-configurator__table-scroll \{[^}]*min-width: 0;[^}]*overflow: auto;/);
+  assert.doesNotMatch(mobile, /border-top:|overflow:|position:|100vw|calc\(|!important/);
 });

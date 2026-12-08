@@ -111,6 +111,27 @@
   50% { opacity: 0.18; }
 }
 
+@media (max-width: 720px) {
+  .edition-detail-shell .edition-configurator__island {
+    padding: var(--space-md) 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .edition-detail-shell .edition-configurator__summary,
+  .edition-detail-shell .edition-configurator > p,
+  .edition-detail-shell .edition-configurator__island > .cluster {
+    padding-inline: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .edition-detail-shell .edition-configurator__table-scroll {
+    scrollbar-gutter: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .edition-configurator__saving-veil {
     animation: none;
