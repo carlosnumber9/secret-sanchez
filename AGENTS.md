@@ -17,6 +17,7 @@ Secret Sanchez es una app familiar de Amigo Invisible para Reyes. El objetivo ac
 ## Documentacion
 
 - `docs/README.md` es el indice y la fuente de verdad documental del proyecto.
+- `docs/draw-walkthrough.md` es el recorrido canónico para agentes y organizadores, desde Familia hasta entrega, revelación, reversión y borrado. `/ayuda` ofrece su versión breve dentro de la app; mantener ambas coherentes con las etiquetas y acciones reales.
 - Actualizar las docs en el mismo cambio que modifica el comportamiento descrito.
 - Distinguir entre comportamiento implementado, parcial, previsto y por decidir.
 - Los commits usan `<type>(<scope opcional>): <descripcion en ingles y pasado simple>`.
@@ -91,6 +92,7 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 - `src/layouts`: layouts base, admin y revelacion publica.
 - `src/components`: componentes Astro reutilizables.
 - `src/components/react`: islas React interactivas.
+- `src/components/react/EditionPhaseTabs`: cabecera compartida de las fases Participantes y Estado del reparto; `EditionWorkspace` coordina configuración, generación y reversión. `EditionWorkspace.css` comparte el detalle móvil con la página de entregas.
 - `src/actions`: casos de uso autorizados; `drawLifecycle.ts` coordina generación y revocación.
 - `src/db/schema.ts`: schema Drizzle.
 - `src/db/queries`: acceso persistente a datos.
@@ -105,8 +107,10 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 - `/login`: acceso de administrador por email y contraseña.
 - `/inicio`, `/sorteo`, `/envios` y `/ediciones`: redirecciones al historial en `/`.
 - `/familia`: gestion de nucleos y participantes.
-- `/ediciones/[id]`: roles, reglas, exclusiones e intentos.
-- `/ediciones/[id]/sorteo` y `/ediciones/[id]/envios`: reparto y mensajes por edición.
+- `/ayuda`: instrucciones protegidas para administradores, con pasos y preguntas frecuentes.
+- `/ediciones/[id]`: fase Participantes, roles, generación, reversión e intentos; el editor de reglas y exclusiones está oculto, pero se conservan las guardadas y su API.
+- `/ediciones/[id]/sorteo`: compatibilidad de solo lectura; redirige a Participantes sin intento vigente o a Estado del reparto si existe.
+- `/ediciones/[id]/envios`: fase Estado del reparto, encargos y mensajes; su pestaña está deshabilitada sin intento vigente.
 - `/r#token`: revelacion publica sin login.
 - `/simulacion/adulto` y `/simulacion/bebe`: simulaciones protegidas para administradores, seleccionadas al azar desde el censo y sin modificar ni consultar repartos reales.
 - `/api/auth/login`: API para iniciar sesion por contraseña.
@@ -121,7 +125,7 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 
 - El login usa email y contraseña de Supabase.
 - La autorización busca primero `admin_users.auth_user_id` y solo usa email para enlazar filas legacy sin UUID.
-- `src/middleware.ts` protege `/`, `/ediciones/*`, `/simulacion/*`, `/inicio`, `/familia`, `/sorteo`, `/envios` y APIs bajo `/api/admin`.
+- `src/middleware.ts` protege `/`, `/ediciones/*`, `/simulacion/*`, `/inicio`, `/familia`, `/ayuda`, `/sorteo`, `/envios` y APIs bajo `/api/admin`.
 - Las paginas protegidas redirigen a `/login?next=...` cuando no hay admin.
 - Las APIs protegidas responden `401` cuando no hay sesión y `403` cuando la cuenta no está autorizada como admin.
 - La sesion de Supabase se crea en servidor mediante `src/pages/api/auth/login.ts`.
@@ -170,13 +174,18 @@ Estados y enums principales:
 - La generacion persistida vive en `src/actions/drawLifecycle.ts`, usa transaccion y rechaza otro sorteo activo.
 - Cada edicion configura roles adultos y `canGiveToBabies` de forma independiente. Cada adulto seleccionado aporta un regalo infantil; cada bebe recibe dos de nucleos distintos, nunca del suyo.
 - Generar guarda ambos repartos o ninguno y no envia mensajes. El envio exige una accion posterior confirmada.
+- Los roles y canales se guardan automáticamente por unidad, con bloqueo y velo locales. Esperar al guardado antes de «Realizar reparto». Los avisos de totales no garantizan viabilidad: el servidor valida contactos y capacidad global de núcleos al generar.
+- Cada encargo tiene enlace propio: un adulto puede tener «Regalo» y «Regalo para bebé». Los snapshots conservan contactos y canales de la generación; cambiar Familia no corrige un intento vigente.
 - No existen representantes ni regaladores colectivos. La pertenencia familiar se usa como restriccion de ambos repartos.
 - La tabla administrativa precarga receptores y permite mostrarlos con un ojo local; la ocultacion es visual, sin API ni auditoria adicional.
 - Los tokens se guardan como hash y ciphertext AES-256-GCM.
+- «Revertir reparto» abre un modal «Cancelar» / «Revertir», sin frase escrita ni motivo. La UI envía la confirmación interna exigida por API. Invalida enlaces y conserva el intento; no retira mensajes ni información ya vista. El borrado permanente desde la papelera de la fila del historial es una operación distinta y compartida entre todos los administradores.
 
 ## Notificaciones
 
 - El panel exige confirmacion antes de enviar emails reales.
+- Los botones son «Enviar pendientes», «Reintentar fallidos» y «Reenviar seleccionados». Email pendiente se muestra como «Pendiente de enviar»; WhatsApp como «Pendiente».
+- «Actualizar estados» solo lee la base de datos y el intento vigente: no envía, reintenta ni consulta proveedores. La apertura pública no requiere login y se registra separadamente del envío.
 - Los intentos se guardan con clave de idempotencia local. SMTP no deduplica en proveedor; no reintentar automaticamente resultados inciertos.
 - La copia de respaldo descifra el enlace bajo autorizacion y se audita en Vercel.
 - WhatsApp usa Kapso y actualiza estados mediante webhook firmado.
@@ -190,6 +199,8 @@ Estados y enums principales:
 - Tailwind CSS 4 y shadcn/ui para componentes base.
 - CSS normal por componente para layout y contenedores translúcidos.
 - Componentes Astro y React suelen tener su `.css` junto al componente.
+- En las dos fases de edición, hasta 720 px las tablas van de borde a borde y las superficies se aplanan. Cabeceras y nombres permanecen fijos en sus ejes, con scroll local sin ensanchar la página; al llegar al límite vertical continúa el scroll de página.
+- El contenedor local de entregas posiciona y recorta los textos absolutos `sr-only` para no extender el documento tras el footer. No sustituirlo por un parche global de overscroll; el footer permanece al final del flujo natural.
 - Validacion de inputs de API con Zod.
 - Preferir cambios pequenos y coherentes con los patrones existentes.
 - No introducir nuevas librerias si el patron actual o la plataforma ya resuelven el problema.

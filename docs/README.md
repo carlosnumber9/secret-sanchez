@@ -9,6 +9,7 @@ cómo está construido, cómo operarlo y qué decisiones siguen abiertas.
 | --- | --- |
 | [Vocabulario](../CONTEXT.md) | Términos de familia, edición, intento, asignación y entrega. |
 | [Producto](./product.md) | Visión, usuarios, alcance, principios y recorridos principales. |
+| [Recorrido completo del reparto](./draw-walkthrough.md) | Guía canónica para agentes y organizadores: preparación, roles, generación sin envíos, entrega, revelación, reversión y borrado. Versión breve dentro de la app en `/ayuda`. |
 | [Estado actual](./current-state.md) | Fotografía honesta de lo implementado, lo simulado y los riesgos conocidos. |
 | [Arquitectura](./architecture.md) | Contexto técnico, módulos, límites y flujos de ejecución. |
 | [Modelo de datos](./data-model.md) | Entidades, relaciones, estados y política de migraciones. |

@@ -31,10 +31,25 @@ test("edition configuration no longer mounts the rule editor", async () => {
 
 test("help explains permanent edition deletion without deleting the family", async () => {
   const help = await source("pages/ayuda.astro");
-  assert.match(help, /papelera de la esquina superior derecha/);
+  assert.match(help, /papelera al final de su fila/);
   assert.match(help, /confirma «Eliminar edición»/);
   assert.match(help, /borrado es permanente y afecta a todos los administradores/);
   assert.match(help, /sus enlaces dejan de funcionar/);
   assert.match(help, /La familia, sus participantes y las demás ediciones se conservan/);
   assert.match(help, /mensajes ya enviados o en curso no se pueden retirar/);
+});
+
+test("help follows the edition phases and separates generation, sending and read-only refresh", async () => {
+  const help = await source("pages/ayuda.astro");
+  for (const label of [
+    "Participantes", "Estado del reparto", "Realizar reparto",
+    "Enviar pendientes", "Reintentar fallidos", "Reenviar seleccionados",
+    "Actualizar estados", "Revertir reparto"
+  ]) {
+    assert.ok(help.includes(label));
+  }
+  assert.match(help, /Generar no envía emails ni WhatsApp/);
+  assert.match(help, /no envía, no reintenta ni consulta al proveedor/);
+  assert.match(help, /sin escribir una frase ni un motivo/);
+  assert.doesNotMatch(help, /Ir al reparto|Ver envíos/);
 });

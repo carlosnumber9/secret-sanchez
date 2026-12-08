@@ -28,9 +28,9 @@ La administración dispone de dos destinos principales:
 - Ediciones, en `/`.
 - Familia.
 
-Sorteo y Envíos viven dentro de la edición elegida explícitamente.
+Cada edición mantiene su nombre y badge de estado sobre dos pestañas con aspecto de carpeta: «Participantes» (`/ediciones/[id]`) y «Estado del reparto» (`/ediciones/[id]/envios`). Son enlaces nativos dentro de navegación, con `aria-current="page"` en la fase activa, no un widget ARIA de tabs. Sin reparto vigente, la segunda es texto no enlazado con `aria-disabled` y ayuda visible. `/ediciones/[id]/sorteo` solo redirige a Participantes sin reparto o a Estado del reparto si existe; no genera ni envía.
 
-Un botón circular «?» en la barra superior abre `/ayuda`, una guía breve protegida para administradores que explica Familia, Ediciones, Reparto, Envíos y las reglas automáticas.
+Un botón circular «?» en la barra superior abre `/ayuda`, una guía protegida para administradores con pasos numerados desde Familia hasta la revelación y preguntas frecuentes de envío incierto, reversión, borrado y contactos congelados. Usa las etiquetas de las dos fases y de sus acciones reales. La referencia detallada para agentes y organizadores es [Recorrido completo del reparto](./draw-walkthrough.md).
 
 La barra superior muestra a la derecha el nombre del administrador conectado (`admin_users.name`) y un punto verde de sesión activa, con texto equivalente para lectores de pantalla. En móvil se mantiene junto a la marca, por encima de los enlaces. Los nombres largos se truncan visualmente y se pueden consultar completos en el tooltip. Este indicador refleja la sesión validada al cargar la página, no una comprobación continua.
 
@@ -85,6 +85,12 @@ enlace original con su fragmento.
 
 Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «Para cualquier consulta, puedes contactar con Carlos Pinedo Sánchez.». En administración, el cierre de sesión se muestra justo encima como un icono sin borde ni fondo, con foco visible y tooltip «Cerrar sesión». No aparece en el navbar ni en las páginas públicas.
 
+El footer cierra el flujo natural de la página, sin fijarlo ni limitar la altura del contenido.
+El área desplazable de entregas establece un contexto de posicionamiento propio para que los textos
+absolutos ocultos de los botones del ojo no escapen de su recorte ni alarguen el documento por debajo del footer.
+Las tablas conservan la propagación vertical hacia la página al alcanzar sus límites.
+No se aplica un parche global de overscroll: el recorte y posicionamiento se resuelven en el contenedor local.
+
 ## Responsabilidad de cada pantalla
 
 ### Login
@@ -130,23 +136,29 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 ### Edición y sorteo
 
 - Ocultar el editor de reglas y exclusiones; la ayuda explica las reglas predeterminadas sin alterar configuraciones anteriores.
-- Validar viabilidad antes de habilitar el botón.
+- Mostrar avisos de equilibrio adulto y aportaciones infantiles. La validación completa de contactos y viabilidad ocurre en servidor al generar; el botón habilitado no certifica que exista solución.
 - Configurar núcleos, participantes y roles antes del reparto.
 - Cada unidad presenta una tabla semántica sencilla con nombre y una columna por opción: Participa, Regala a adultos, Recibe de adultos, Regala a bebés, Email y WhatsApp. Las filas muestran solo casillas con nombre accesible que identifica la opción y la persona, de 26 × 26 px (el doble de la casilla nativa de referencia de 13 px, sin tamaño personalizado previo). La cabecera opaca queda fija dentro de un contenedor con altura máxima de 28 rem y desplazamiento local; en móvil, el desplazamiento horizontal permanece dentro de la unidad.
 - Participa, Regala, Recibe y canales se actualizan inmediatamente de forma optimista; un rechazo del servidor restaura el valor anterior y muestra el error. Durante cualquier guardado se bloquean todos los controles de esa unidad, con exclusión síncrona de peticiones solapadas, estado accesible y un velo blanco muy tenue que pulsa recortado al contenedor redondeado. Con movimiento reducido el velo queda estático. Las demás unidades siguen siendo interactivas; no hay bloqueo ni velo global. El foco vuelve al control tras guardar si el navegador lo perdió al deshabilitarlo y no se ha movido a otro elemento.
 - Solicitar confirmación al generar, revocar o borrar.
+- Mientras cualquier unidad guarda cambios de participantes, «Realizar reparto» queda deshabilitado y pide esperar al guardado. Durante la generación se bloquea la configuración; no se solapan ambas acciones.
 - Al desplazar horizontalmente la tabla de una unidad, la columna de nombres permanece fija a la izquierda con fondo opaco. La celda «Nombre» queda fija en ambos ejes, por encima de las filas y del resto de cabeceras; el velo de guardado sigue cubriendo toda la unidad.
 - Al alcanzar el inicio o el final del scroll vertical de una tabla, el gesto continúa desplazando la página. Solo se contiene la propagación horizontal.
-- Solo en el detalle `/ediciones/[id]`, hasta 720 px se elimina el gutter exterior y se aplanan las tarjetas de participantes, reversión e intentos anulados y los paneles de unidad: sin superficies, radios ni padding anidado. Las tablas ocupan todo el ancho de la pantalla, con desplazamiento local en ambos ejes y sin ensanchar la página; los textos, títulos y acciones mantienen 1 rem lateral. Se conserva el separador superior de color de cada unidad, las cabeceras y nombres fijos y el velo recortado a su unidad. En escritorio y en las demás rutas no cambia la composición.
-- No mostrar el mapa completo de asignaciones.
-- Tras completar, dirigir al panel de envíos.
+- En las dos fases de edición, hasta 720 px se elimina el gutter exterior y se aplanan las tarjetas y paneles: sin superficies, radios ni padding anidado. Las tablas ocupan todo el ancho de la pantalla, con desplazamiento local en ambos ejes y sin ensanchar la página; los textos, títulos y acciones mantienen 1 rem lateral. En Participantes se conserva el separador superior de color de cada unidad y el velo de guardado local. En escritorio y en las demás rutas no cambia la composición.
+- No mostrar todos los receptores por defecto. Los nombres están precargados y el ojo es solo ocultación visual, no una barrera de seguridad frente al administrador ni una apertura del enlace.
+- «Realizar reparto» vive junto a los participantes, no en una tercera fase; no aparece en ediciones archivadas ni con reparto vigente. Tras generar, una lectura actualiza el intento, el estado, los bloqueos y la pestaña Estado del reparto sin recargar el documento. Si falla, la configuración sigue bloqueada y «Actualizar datos (solo lectura)» reintenta únicamente la consulta, nunca la generación. La reversión conserva la actualización en la misma pantalla y vuelve a deshabilitar la segunda pestaña.
 
-### Envíos
+### Estado del reparto
 
-- Una fila por participante que regala.
+- Una fila por encargo: un adulto puede aparecer con «Regalo» y «Regalo para bebé», cada uno con su enlace independiente.
+- Tabla semántica con selección de 26 × 26 px, encargo, receptor oculto visualmente con ojo, estados por canal, apertura y copia de respaldo. Cabeceras y nombres tienen fondo opaco: cabeceras fijas arriba, nombres a la izquierda y esquina por encima de ambos. La selección no es fija.
+- El contenedor accesible por teclado limita la altura a 28 rem y desplaza ambos ejes localmente. Contiene los gestos horizontales, pero permite que el scroll vertical continúe en la página al llegar al límite. No añade velo global ni inicia envíos al leer o navegar.
 - Estado independiente por canal.
+- El email pendiente muestra «Pendiente de enviar»; WhatsApp conserva «Pendiente». Los encargos se llaman «Regalo» y, solo para bebés, «Regalo para bebé», también en la revelación y las simulaciones.
+- El ojo permanece junto al texto «Oculto» o al nombre revelado. La columna reserva el ancho del nombre más ancho, medido en canvas con la tipografía actual, más el control y su separación; se recalcula al cargar las fuentes, cambiar las entregas o redimensionar el contenedor. No se renderizan nombres ocultos para medirlos. Los nombres completos caben en el scroll horizontal sin cambiar el ancho al mostrarlos u ocultarlos.
 - Copia de respaldo sin revelar el receptor.
 - Reintento individual y masivo con feedback.
+- Acciones explícitas «Enviar pendientes», «Reintentar fallidos» y «Reenviar seleccionados», con confirmación independiente de la generación. No reenviar resultados inciertos sin comprobarlos.
 - Diferenciar falta de contacto, pendiente, enviado, entregado y fallido.
 - Advertir al abandonar el panel con un envío activo. Si se confirma la salida, detener los lotes aún no publicados y
   cancelar la espera del proveedor; un lote ya publicado puede seguir enviando mensajes en servidor y no se considera
@@ -172,6 +184,7 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 - Tailwind CSS 4 mediante el plugin oficial de Vite para Astro.
 - shadcn/ui con configuración en `components.json` y componentes generados en `src/components/ui`.
 - Wrappers Astro existentes conectados a las variantes del preset para mantener una API estable en las páginas.
+- `EditionPhaseTabs` comparte nombre, estado y enlaces de fases entre `EditionWorkspace` y la página de entregas; `EditionWorkspace.css` comparte el tratamiento móvil del detalle.
 - CSS junto al componente solo para layout o superficies translúcidas específicas.
 - Colores, tipografías, radios, controles e iconos Lucide definidos por el preset.
 
@@ -237,7 +250,7 @@ La navegación nunca elige implícitamente “el último sorteo”. `/inicio`, `
 
 ## Estados peligrosos
 
-- Revocar exige escribir `ANULAR REPARTO` y explica que lo ya visto no puede olvidarse.
+- «Revertir reparto» abre un modal con «Cancelar» y «Revertir», sin frase escrita ni motivo. Explica que los enlaces anteriores dejarán de funcionar y los participantes volverán a ser editables; no cambia lo ya visto. «Cancelar» recibe el foco inicial y el modal bloquea el cierre mientras procesa. Los errores permiten reintentar dentro del modal; si solo falla la actualización posterior, el reintento es de lectura y no repite la revocación.
 - Borrar una persona muestra intentos, asignaciones, logs y aperturas afectados y exige `ELIMINAR PERSONA`.
 - Borrar una unidad permite mover integrantes o confirmar `ELIMINAR UNIDAD`.
 - Borrar una edición exige confirmar «Eliminar edición», incluso con repartos o mensajes enviados. Conserva familia, participantes y otras ediciones, pero no puede retirar mensajes enviados o en curso ni información ya vista.
@@ -245,7 +258,7 @@ La navegación nunca elige implícitamente “el último sorteo”. `/inicio`, `
 
 ## Configuración de participantes
 
-Cada edición agrupa a la familia por unidades. El switch de la unidad prevalece sobre los controles individuales. Los bebés se marcan únicamente en `/familia` y aparecen como etiqueta no editable: reciben dos regalos, no regalan y no muestran canales. Los adultos tienen controles independientes para regalar a adultos, recibir de adultos y regalar a bebés. Se necesitan dos regaladores infantiles por bebé; cada uno aporta un regalo. No existen representantes. Email y WhatsApp solo pueden seleccionarse cuando la persona tiene el dato correspondiente en la familia; una persona puede permanecer en el censo sin ningún contacto.
+Cada edición agrupa a la familia por unidades. El botón «Unidad activa» / «Unidad desactivada» prevalece sobre los controles individuales. Los bebés se marcan únicamente en `/familia` y aparecen como etiqueta no editable: reciben dos regalos, no regalan y no tienen canales seleccionables. Los adultos tienen controles independientes para regalar a adultos, recibir de adultos y regalar a bebés. Se necesitan exactamente dos regaladores infantiles por bebé; cada uno aporta un regalo. Los totales no garantizan la capacidad de los núcleos: cada bebé necesita dos núcleos ajenos distintos. No existen representantes. Email y WhatsApp solo pueden seleccionarse cuando la persona tiene el dato correspondiente válido en la familia; una persona puede permanecer en el censo sin ningún contacto, pero cada regalador necesita un canal automático válido antes de generar.
 
 «Realizar reparto» genera las dos capas juntas y no envía mensajes. El envío se inicia después con confirmación. La tabla distingue encargos adultos e infantiles y añade «Familiar asignado», con nombre precargado y oculto visualmente por defecto. El ojo muestra u oculta cada nombre al instante, sin consultas ni auditoría adicional; no modifica el estado de apertura del enlace.
 
@@ -264,7 +277,7 @@ El editor de reglas y exclusiones no se muestra en la edición. Las reglas guard
 
 La creación inicial de familia obtiene el censo actualizado y muestra el editor en la misma pantalla. La anulación de un reparto consulta la edición, actualiza estado e historial y habilita la configuración de participantes cuando corresponde. Ambas pantallas permiten reintentar solo la lectura si falló después de confirmar la mutación.
 
-El panel de envíos consulta los estados del servidor al terminar cada operación de envío, también cuando hubo errores o lotes parcialmente procesados. Conserva el resumen y las selecciones que sigan existiendo, libera los controles y permite «Actualizar estados» para consultar entregas y aperturas posteriores. Si falla la lectura, bloquea nuevos envíos hasta actualizar los datos; reintentar esa lectura no envía mensajes. Si ya no hay reparto vigente, lo indica y deshabilita envíos. La copia de enlaces permanece como acción independiente.
+El panel de envíos consulta los estados del servidor al terminar cada operación de envío, también cuando hubo errores o lotes parcialmente procesados. Conserva el resumen y las selecciones que sigan existiendo, libera los controles y permite «Actualizar estados» para consultar los estados y aperturas persistidos y comprobar el reparto vigente (`currentDraw`). Esta acción solo lee el servidor: no envía, no reintenta mensajes ni consulta proveedores. Si falla la lectura, bloquea nuevos envíos hasta actualizar los datos; reintentar esa lectura no envía mensajes. Si ya no hay reparto vigente, lo indica y deshabilita envíos. La copia de enlaces permanece como acción independiente.
 
 Estas operaciones no recargan el documento ni reinician la consola. La creación de una edición navega con el router y
 el fundido compartido; el login conserva la navegación de documento completo para renovar la sesión SSR.

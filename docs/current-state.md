@@ -7,13 +7,17 @@
 - Astro 7 SSR y React Islands. El despliegue actual usa Node 24.x y la validación local Node 24.22.3; `.nvmrc` y `package.json` aún declaran Node 22.23.4, por lo que queda pendiente alinear la versión declarada.
 - Login y logout de Supabase SSR; autorización por UUID y registro en `admin_users`. Una única familia y sus ediciones son comunes a todos los administradores; el creador histórico no restringe el acceso.
 - Historial de ediciones en `/`, censo permanente en `/familia` y configuración, reparto y envíos por edición.
-- Borrado permanente de cualquier edición desde la papelera de su tarjeta, con confirmación y actualización del listado sin recarga. Elimina configuración e histórico e invalida enlaces, conservando censo, otras ediciones y auditoría; explicado también en `/ayuda`.
+- Historial en tabla y borrado permanente de cualquier edición desde la papelera de su fila, con confirmación y actualización del listado sin recarga. Elimina configuración e histórico e invalida enlaces, conservando censo, otras ediciones y auditoría; explicado también en `/ayuda`.
+- Dos fases compartidas por edición: Participantes y Estado del reparto, esta última deshabilitada sin intento vigente. Generación junto a participantes y ruta `/sorteo` de compatibilidad que solo redirige.
+- Guardado automático de casillas por unidad, con bloqueo y velo locales; la generación espera a los guardados pendientes. Tablas con cabeceras y nombres fijos, scroll local y detalle móvil de borde a borde.
 - Guardado inmediato del censo familiar por acción, con contactos al perder foco y nombres mediante tick. Peticiones serializadas, revisión de concurrencia y actualización transaccional exclusiva de diferencias; sin botón de guardado global.
 - Adultos con roles independientes para regalar/recibir entre adultos y regalar a bebés; dos regalos por bebé desde dos núcleos distintos, nunca el propio. Sin representantes.
 - Un botón genera ambos repartos atómicamente; el envío requiere una acción posterior confirmada. La tabla administrativa precarga los receptores y permite mostrarlos individualmente mediante un ojo; la ocultación es solo visual.
-- Reglas editables: evitar mismo núcleo y exclusiones dirigidas. Configuración bloqueada con intento vigente o edición archivada.
+- Reglas persistidas de mismo núcleo y exclusiones dirigidas, editables por API; el editor está oculto en la interfaz. Configuración bloqueada con intento vigente o edición archivada.
 - Emparejamiento bipartito acotado, validación independiente y generación transaccional con un único intento vigente.
-- Revocación, snapshots y contador de intentos conservado incluso al borrar el histórico.
+- Revocación mediante modal Cancelar/Revertir sin frase escrita ni motivo, snapshots y contador de intentos conservado incluso al borrar el histórico.
+- Estado del reparto con una fila y enlace por encargo, adulto o infantil; un adulto puede tener ambos. «Actualizar estados» solo lee datos persistidos, sin envíos, reintentos ni consultas a proveedores. Copia de respaldo auditada sin modificar el estado de entrega.
+- Guía protegida `/ayuda` y [recorrido completo](./draw-walkthrough.md) para preparar, generar, enviar, revelar, revertir y distinguir el borrado permanente.
 - Tokens con hash SHA-256 y ciphertext AES-256-GCM; fragmento retirado del navegador y reintento de revelación en memoria.
 - Reservas idempotentes de notificación, lotes reanudables de cuatro mensajes, concurrencia dos y gestión de resultados inciertos.
 - Email mediante Gmail SMTP con contraseña de aplicación, TLS, plantilla de marca y límite total de 20 segundos; no requiere dominio propio.

@@ -12,10 +12,10 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - Lectura de censo compartida por `/familia` y `GET /api/admin/family`: una consulta relacional reemplaza tres viajes; la proyección agrupa participantes en una pasada.
 - Relaciones de edición: metadatos de Drizzle para consultas correlacionadas en un solo viaje. No son cambios de schema SQL y no requieren migraciones.
 - Configuración de edición, compartida por página y GET de refresco: seis consultas se concentran en una lectura relacional. La exposición del reparto solo se calcula cuando existe uno vigente.
-- `GET /ediciones/[id]/sorteo`: una consulta devuelve edición, intento y recuento; no descarga el censo completo ni calcula el recuento cuando ya existe reparto.
+- `GET /ediciones/[id]/sorteo`: la ruta de compatibilidad consulta edición e intento y redirige a Participantes o Estado del reparto. Conserva la consulta acotada histórica con recuento; no descarga el censo completo ni calcula el recuento cuando ya existe reparto.
 - Lectura de entregas, compartida por página y GET: edición e intento vigente se resuelven juntos. Con reparto, una segunda consulta obtiene asignaciones mínimas y último estado de cada canal mediante búsquedas indexadas; no transfiere filas completas del historial.
 - Edición de configuración: se evita la lectura inicial de referencia del bloqueo común, manteniendo familia antes de edición y volviendo a leer la edición después de adquirir el bloqueo para no usar un estado obsoleto.
-- `PATCH /api/admin/editions/[id]/participants/[participantId]`: acepta cambios parciales y evita UPDATE sin diferencias. Participa, Regala, Recibe y canales actualizan la UI de forma optimista, revierten al fallar y bloquean solo la persona pendiente y los controles de su unidad que dependen de ella. Los miembros se agrupan una vez por render.
+- `PATCH /api/admin/editions/[id]/participants/[participantId]`: acepta cambios parciales y evita UPDATE sin diferencias. Participa, roles adultos e infantiles y canales actualizan la UI de forma optimista, revierten al fallar y bloquean todos los controles de la unidad pendiente con velo local, no toda la página. Los miembros se agrupan una vez por render. La generación espera a que terminen los guardados.
 - Redirecciones legacy: GET/HEAD de las cinco rutas antiguas se resuelven antes de consultar sesión o BD; el destino sigue protegido y las mutaciones no usan este atajo.
 - Recursos comunes de administración y login: fondo estático, sin descargar ni ejecutar el chunk 3D, modelo o textura. La revelación pública conserva el fondo diferido y sus políticas de accesibilidad.
 - `PATCH /api/admin/families/[id]/name`: la UI usa el endpoint incremental en lugar de transmitir el censo completo. El servidor lee una instantánea relacional para validar la revisión bajo el bloqueo de familia; mantiene el hash y la detección de conflictos existentes.
@@ -36,7 +36,7 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - `POST /api/admin/editions/[id]/notifications/send`: pagina trabajos en SQL y solo transfiere los cuatro contactos/tokens necesarios. Calcula cobertura mediante EXISTS sobre últimos estados, sin descargar todo el historial en cada continuación. Conserva cursores, selección, idempotencia, límites y resultados inciertos.
 - Proveedor Gmail del lote: comparte una conexión SMTP durante un máximo de cuatro mensajes y la cierra al terminar, incluso ante errores. `maxRequeues=0` impide reintentos automáticos de resultados inciertos; no aumenta el ritmo de envío.
 - `DELETE /api/admin/editions/[id]`: el bloqueo compartido con generación/revocación resuelve y bloquea la familia en un viaje, en lugar de consultar primero su ID. Conserva orden de bloqueo, relectura de edición y cascadas atómicas.
-- `PATCH /api/admin/editions/[id]`: reutiliza la fila recién bloqueada y no escribe ni modifica updatedAt cuando nombre/año no cambian.
+- `PATCH /api/admin/editions/[id]`: reutiliza la fila recién bloqueada y no escribe ni modifica updatedAt cuando el nombre no cambia.
 - `GET /api/admin/editions`: proyecta solo identificación y campos visibles del historial; no devuelve configuración de familia, fechas internas ni identidad del creador repetidas en cada fila.
 - `POST /api/admin/notifications/manual`: elimina el JOIN de familia redundante y selecciona solo ciphertext, estado e IDs de auditoría, sin cargar contactos, nombres, receptor ni hash del token. Mantiene autorización y auditoría antes de devolver el enlace.
 - `POST /api/auth/logout`: el enriquecimiento opcional de identidad usa claims verificados en vez de forzar una consulta remota. El cierre de sesión continúa siendo remoto, local al dispositivo y no depende del enriquecimiento; conserva el límite de 750 ms para fallback/renovación.
@@ -44,6 +44,12 @@ La auditoría inicial midió lecturas en Production, no mutaciones. Los cambios 
 - Limitador compartido de mutaciones: limpieza periódica e incremento atómico se ejecutan en un viaje. La limpieza excluye la clave que se está incrementando y mantiene su límite de 200 filas; no se relaja el presupuesto.
 - `POST /api/webhooks/kapso`: la actualización condicional y la identificación de eventos ignorados comparten una sentencia SQL; duplicados y eventos atrasados no requieren una segunda consulta ni degradan estados.
 - `POST /api/webhooks/resend`: reutiliza la transición atómica en un viaje, conservando verificación de canal y la supresión permanente de rebotes/quejas.
+
+La navegación de fases y «Actualizar estados» no envían notificaciones. El refresco solo lee el intento vigente
+y los estados persistidos; no añade consultas a proveedores. El ojo de la tabla cambia visibilidad local de datos
+ya precargados, sin nueva petición. Las tablas de las dos fases desplazan localmente ambos ejes; el contenedor de
+entregas contiene sus textos absolutos `sr-only` para no prolongar la página después del footer, sin parche global
+de overscroll. Estos ajustes de interfaz no constituyen una medición nueva de rendimiento.
 
 ## Validación de seguridad
 

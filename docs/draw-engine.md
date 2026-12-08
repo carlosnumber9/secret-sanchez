@@ -23,9 +23,17 @@ El intento se genera de forma transaccional con dos repartos de roles independie
 
 El tamaño depende de los roles y personas habilitados de cada edición, sin un censo familiar codificado en el motor.
 
+La igualdad de aportaciones no garantiza viabilidad. El flujo infantil limita cada arista núcleo→bebé a uno,
+excluye el núcleo propio y exige capacidad dos por bebé. Un núcleo no puede aportar más regalos que bebés ajenos
+disponibles y las capacidades deben encajar globalmente. No se relajan reglas ni se inventan núcleos para completar el total.
+
 ## Validación previa
 
 Antes de crear el intento se validan roles, igualdad adulta, número de aportaciones infantiles, canales, contactos y viabilidad de ambas capas. Los adultos que regalan en cualquiera de los dos repartos necesitan un canal automático porque son quienes reciben enlaces. Un adulto puede participar únicamente en el reparto infantil.
+
+Estos controles completos ocurren en servidor al generar; la UI muestra avisos de roles y bloquea la generación
+durante guardados, pero no certifica la viabilidad por tener el botón habilitado. WhatsApp exige la configuración
+completa de Kapso y destinatario seguro fuera de Production; su activación operativa requiere plantilla aprobada y webhook.
 
 ## Persistencia
 
@@ -35,11 +43,15 @@ Antes de crear el intento se validan roles, igualdad adulta, número de aportaci
 4. Cada asignación recibe hash y ciphertext AES-256-GCM del token.
 5. Se confirma el intento y la edición en una transacción.
 
+Cada encargo tiene su propio enlace; un adulto que regala a adultos y a bebés tiene dos asignaciones, no un enlace
+único para ambos. Los snapshots conservan los contactos y canales de ese momento, aunque después se modifique Familia.
+Para el recorrido de preparación y entrega, ver [Recorrido completo del reparto](./draw-walkthrough.md).
+
 El panel administrativo carga el nombre receptor y el tipo de encargo junto con la tabla. La columna «Familiar asignado» oculta cada nombre visualmente por defecto; un botón de ojo permite mostrarlo y ocultarlo localmente, sin petición adicional ni auditoría específica. No es una barrera de seguridad frente al administrador. Consultarlo no marca el enlace como abierto. Las APIs públicas siguen requiriendo un token de un intento no revocado.
 
 ## Revocación
 
-`ANULAR REPARTO` conserva el intento y su historial, invalida sus tokens y desbloquea la edición. El siguiente intento usa un número y secretos nuevos. La información ya revelada no puede deshacerse.
+«Revertir reparto» pide confirmación en un modal, sin escribir una frase ni indicar un motivo. Conserva el intento y su historial, invalida sus tokens y desbloquea la edición. El siguiente intento usa un número y secretos nuevos. La información ya revelada no puede deshacerse. La UI envía internamente la confirmación `ANULAR REPARTO` que sigue exigiendo la API.
 
 ## Pruebas
 

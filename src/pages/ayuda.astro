@@ -7,19 +7,37 @@ import AdminLayout from "@/layouts/AdminLayout.astro";
   <div class="section-header">
     <p>Una guía rápida</p>
     <h1>Cómo usar Secret Sánchez</h1>
-    <p>Prepara la familia, crea una edición y envía a cada persona su enlace secreto.</p>
+    <p>Prepara la familia, genera el reparto y confirma después el envío de los enlaces secretos.</p>
   </div>
   <Card>
     <div class="stack">
       <h2>1. Familia</h2>
       <p>Añade a las personas, agrúpalas por núcleo familiar e indica quiénes son bebés. Revisa sus emails, teléfonos y cómo prefieren recibir el enlace. Elegir un canal no envía ningún mensaje.</p>
-      <h2>2. Ediciones</h2>
-      <p>Crea una edición para cada celebración. Dentro, elige qué núcleos y personas participan y configura por separado quién regala a adultos, quién recibe de adultos y qué personas adultas regalan a bebés. Cada bebé necesita dos personas adultas seleccionadas, de núcleos distintos y ajenos al suyo.</p>
-      <p>Para eliminar cualquier edición, pulsa la papelera de la esquina superior derecha de su tarjeta en Ediciones y confirma «Eliminar edición». El borrado es permanente y afecta a todos los administradores: elimina sus repartos e historial de envíos y sus enlaces dejan de funcionar. La familia, sus participantes y las demás ediciones se conservan. Los mensajes ya enviados o en curso no se pueden retirar, ni deshacer lo que alguien ya haya visto.</p>
-      <h2>3. Reparto</h2>
-      <p>Pulsa «Ir al reparto» y confirma para generar las asignaciones. La app comprueba que el reparto sea posible y mantiene en secreto quién regala a quién.</p>
-      <h2>4. Envíos</h2>
-      <p>Desde «Ver envíos», envía los enlaces y consulta su estado. Cada persona abre su enlace para descubrir a quién regala. También puedes copiarlo y compartirlo en privado.</p>
+      <p>Los contactos se guardan al salir del campo; los nombres, con el tick o Intro. Espera a que termine el guardado antes de continuar. Los bebés no necesitan contacto propio.</p>
+      <h2>2. Crea o abre una edición</h2>
+      <p>En Ediciones, crea una edición para la celebración o abre una fila del historial. Dentro verás «Participantes» y «Estado del reparto». La segunda pestaña estará deshabilitada hasta que haya un reparto vigente.</p>
+      <h2>3. Elige participantes y roles</h2>
+      <p>En «Participantes», activa los núcleos y marca «Participa» para cada persona. Si desactivas un núcleo, sus integrantes quedan fuera de esta edición, aunque sus casillas sigan marcadas. No se eliminan de Familia.</p>
+      <ul class="stack">
+        <li>«Regala a adultos» y «Recibe de adultos» son independientes. Debe haber el mismo número de regaladores y receptores adultos; si hay reparto adulto, hacen falta al menos dos regaladores.</li>
+        <li>«Regala a bebés» es otro rol: selecciona exactamente dos personas adultas por cada bebé activo. Cada una aporta un regalo infantil. Los dos regalos de cada bebé deben venir de núcleos distintos y ajenos al suyo.</li>
+        <li>Revisa Email y WhatsApp en esta edición. Cada persona que regala necesita al menos un canal con contacto válido en Familia. Puede elegir ambos. WhatsApp necesita estar configurado por el responsable de la app.</li>
+      </ul>
+      <p>Las casillas se guardan automáticamente. Mientras una unidad guarda, queda cubierta por un velo suave y sus controles se bloquean. Espera a «Configuración guardada.» y resuelve cualquier error antes de repartir.</p>
+      <h2>4. Reparto sin enviar mensajes</h2>
+      <p>Pulsa «Realizar reparto» y acepta la confirmación. La app comprueba que todo encaje y guarda conjuntamente los regalos adultos e infantiles, o ninguno si no existe una combinación válida. Generar no envía emails ni WhatsApp.</p>
+      <p>Después se habilita la pestaña «Estado del reparto»: púlsala para consultar el resultado. Los participantes quedan bloqueados hasta revertir el reparto. Si se generó pero falla la actualización de la pantalla, usa «Actualizar datos (solo lectura)», sin volver a generar.</p>
+      <h2>5. Envíos desde Estado del reparto</h2>
+      <p>La tabla muestra cada encargo: «Regalo» o «Regalo para bebé». Una misma persona puede tener ambos y recibir dos enlaces distintos. El ojo permite mostrar u ocultar el familiar asignado; es una ocultación visual para evitar sorpresas, no impide que un administrador consulte el resultado.</p>
+      <ul class="stack">
+        <li>«Enviar pendientes» envía lo que falta; el email sin enviar muestra «Pendiente de enviar».</li>
+        <li>«Reintentar fallidos» vuelve a intentar los fallos confirmados.</li>
+        <li>«Reenviar seleccionados» vuelve a enviar los encargos que marques y puede duplicar mensajes ya recibidos.</li>
+      </ul>
+      <p>Cada acción pide una confirmación aparte. En el entorno real envía mensajes a la familia; en entornos de prueba solo a los destinatarios seguros configurados. Espera a que termine el envío.</p>
+      <h2>6. Consulta las aperturas y comparte solo en privado</h2>
+      <p>«Actualizar estados» solo consulta los datos guardados: no envía, no reintenta ni consulta al proveedor de mensajes. «Enviado» en email indica que el correo fue aceptado para envío, no que haya llegado al buzón. «Enlace abierto» se muestra por separado.</p>
+      <p>El icono de «Copia de respaldo» copia el enlace de ese encargo para compartirlo en privado. La copia queda registrada, pero no marca el mensaje como entregado ni el enlace como abierto. Cada participante abre su enlace sin cuenta ni login para descubrir a quién regala.</p>
     </div>
   </Card>
   <Card tone="warm">
@@ -30,10 +48,18 @@ import AdminLayout from "@/layouts/AdminLayout.astro";
         <li>Nadie se regala a sí mismo. Cada adulto que regala tiene un destinatario y cada adulto que recibe tiene un regalador.</li>
         <li>En las nuevas ediciones se evitan los regalos entre adultos del mismo núcleo familiar.</li>
         <li>Cada bebé recibe dos regalos de personas adultas distintas, pertenecientes a dos núcleos diferentes y ninguno al suyo. Selecciona exactamente dos personas adultas por cada bebé; cada persona seleccionada aporta un regalo infantil.</li>
-        <li>Si no hay una combinación válida, la app te avisa y no genera el reparto.</li>
+        <li>Los totales no bastan: también tiene que haber personas de núcleos compatibles para todos los regalos. Si no hay una combinación válida, la app te avisa y no genera el reparto. No cambies los núcleos reales para saltarte las reglas.</li>
       </ul>
       <p>Las ediciones anteriores conservan sus reglas y exclusiones guardadas.</p>
+      <h2>Dudas y precauciones</h2>
+      <h3>¿Y si un envío tiene resultado incierto?</h3>
+      <p>Puede haber llegado aunque se cortara la conexión. No reenvíes a ciegas: comprueba primero si llegó. Actualizar los estados no reintenta el mensaje. Si sales durante un envío, un lote ya iniciado puede continuar; al volver, espera y actualiza antes de seguir.</p>
+      <h3>¿Cómo cambio participantes después de repartir?</h3>
+      <p>En «Participantes», pulsa «Revertir reparto». El diálogo ofrece «Cancelar» o «Revertir», sin escribir una frase ni un motivo. Los enlaces anteriores dejarán de funcionar y podrás editar de nuevo, salvo en ediciones archivadas. Después tendrás que generar otro reparto y confirmar sus envíos. No se pueden retirar los mensajes ya enviados o en curso, ni deshacer lo que alguien haya visto.</p>
+      <h3>¿Cómo elimino una edición?</h3>
+      <p>En Ediciones, pulsa la papelera al final de su fila y confirma «Eliminar edición». No es lo mismo que revertir: el borrado es permanente y afecta a todos los administradores. Elimina sus repartos e historial de envíos y sus enlaces dejan de funcionar. La familia, sus participantes y las demás ediciones se conservan. Los mensajes ya enviados o en curso no se pueden retirar.</p>
+      <h3>¿Cambiar un contacto en Familia corrige un reparto ya generado?</h3>
+      <p>No. El reparto conserva los contactos y canales con los que se generó. Revisa esos datos antes de repartir; si necesitas corregirlos después, revierte el reparto y prepara uno nuevo.</p>
     </div>
   </Card>
-  <p class="muted">Para cambiar participantes después de generar un reparto, primero debes anularlo desde la edición. Los enlaces anteriores dejarán de funcionar, pero lo que alguien ya haya visto no puede deshacerse.</p>
 </AdminLayout>

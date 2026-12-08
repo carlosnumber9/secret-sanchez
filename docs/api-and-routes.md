@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | `/` | Administrador | Historial, alta y borrado permanente de ediciones; es la página principal. |
 | `/familia` | Administrador | Censo permanente, movimientos y borrado destructivo. |
-| `/ayuda` | Administrador | Guía breve de las secciones, borrado de ediciones y reglas del reparto. |
-| `/ediciones/[id]` | Administrador | Configuración, intentos y revocación. |
-| `/ediciones/[id]/sorteo` | Administrador | Generación del intento vigente. |
-| `/ediciones/[id]/envios` | Administrador | Entregas del intento vigente. |
+| `/ayuda` | Administrador | Instrucciones numeradas del recorrido completo, reglas y preguntas frecuentes de seguridad operativa. |
+| `/ediciones/[id]` | Administrador | Fase Participantes: configuración, generación, intentos y revocación. |
+| `/ediciones/[id]/sorteo` | Administrador | Compatibilidad: redirige a Participantes sin intento vigente o a Estado del reparto si existe; solo lectura. |
+| `/ediciones/[id]/envios` | Administrador | Fase Estado del reparto: encargos y entregas del intento vigente; pestaña deshabilitada sin él. |
 | `/r#token` | Público con token | Revelación de un token vigente. |
 | `/simulacion/adulto`, `/simulacion/bebe` | Administrador | Previsualización local con participantes del censo; no usa el sorteo real. |
 
@@ -24,8 +24,9 @@
   POST recibe `{ familyId, name }`; PATCH permite cambiar solo `{ name }`. Ambos contratos rechazan campos desconocidos como `kind` o `year`, para que clientes antiguos no interpreten de forma ambigua el comportamiento nuevo. El GET de colección devuelve `{ edition: { id, name, status }, family: { id, name } }` por fila; la lectura individual conserva el modelo completo de configuración.
 - Reglas: `PUT /api/admin/editions/[id]/rules`, con `noSameIsland` y hasta 500 pares dirigidos `exclusions`.
 - Configuración: `PATCH /api/admin/editions/[id]/islands/[islandId]` y `PATCH /api/admin/editions/[id]/participants/[participantId]`.
-  El PATCH de participante acepta uno o varios de `enabled`, `canGive`, `canReceive` y `preferredChannel`; rechaza objetos vacíos o campos adicionales y valida la configuración efectiva bajo bloqueo. La interfaz envía solo la diferencia y revierte el cambio visual si el servidor lo rechaza.
+  El PATCH de participante acepta uno o varios de `enabled`, `canGive`, `canReceive`, `canGiveToBabies` y `preferredChannel`; rechaza objetos vacíos o campos adicionales y valida la configuración efectiva bajo bloqueo. La interfaz envía solo la diferencia y revierte el cambio visual si el servidor lo rechaza.
 - Intentos: `POST /api/admin/editions/[id]/draws/generate` y `POST /api/admin/editions/[id]/draws/[drawId]/revoke`.
+  Generar exige `{ confirmed: true }`, guarda las dos capas juntas y no envía notificaciones. Revertir conserva el contrato `{ confirmation: "ANULAR REPARTO", reason?: string }`; la UI proporciona la confirmación internamente desde un modal Cancelar/Revertir, sin pedir frase escrita ni motivo.
 - Estados de entrega: `GET /api/admin/editions/[id]/deliveries`, con `deliveries` y `drawId` (o `null` si no hay reparto vigente).
 - Entrega: `POST /api/admin/editions/[id]/notifications/send` y `POST /api/admin/notifications/manual`.
 
@@ -65,3 +66,7 @@ El envío devuelve `drawId`, `nextCursor`, contadores, resultados inciertos y po
 `POST /api/auth/login` inicia sesión por contraseña; `GET /api/health` informa disponibilidad sin divulgar secretos ni mensajes de conexión.
 
 Las lecturas de refresco mantienen la autorización administrativa y las cabeceras privadas sin caché del middleware. El cliente solicita `cache: "no-store"`. Tras crear la familia, anular un reparto o terminar un envío, se consulta el estado del servidor y se actualiza React sin navegación. Si una mutación confirmada termina bien y falla la lectura posterior, «Actualizar datos» reintenta solamente el GET.
+
+«Actualizar estados» usa únicamente el GET de entregas para releer estados, aperturas e intento vigente en la base
+de datos: no envía, no reintenta ni consulta proveedores. El recorrido y los controles operativos se detallan en
+[Recorrido completo del reparto](./draw-walkthrough.md).
