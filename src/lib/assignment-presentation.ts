@@ -1,7 +1,7 @@
 export type AssignmentKind = "adult" | "baby";
 
 export function assignmentKindLabel(kind: AssignmentKind): string {
-  return kind === "baby" ? "infantil" : "adulto";
+  return kind === "baby" ? "Regalo para bebé" : "Regalo";
 }
 
 export function toggleAssignmentVisibility(visibleIds: Set<string>, assignmentId: string): Set<string> {

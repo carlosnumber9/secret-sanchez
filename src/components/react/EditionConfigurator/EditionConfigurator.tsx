@@ -29,11 +29,12 @@ function channelFromChecks(email: boolean, whatsapp: boolean): DeliveryChannel {
   return null;
 }
 
-export default function EditionConfigurator({ editionId, initialIslands, initialPeople, locked }: {
+export default function EditionConfigurator({ editionId, initialIslands, initialPeople, locked, onPendingChange }: {
   editionId: string;
   initialIslands: Island[];
   initialPeople: Person[];
   locked: boolean;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   useBrowserDebug("EditionConfigurator");
   const [islands, setIslands] = useState(initialIslands);
@@ -45,6 +46,12 @@ export default function EditionConfigurator({ editionId, initialIslands, initial
   const [pending, setPending] = useState(new Set<string>());
   const pendingRef = useRef(new Set<string>());
   const pendingFocusRef = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    onPendingChange?.(pending.size > 0);
+  }, [pending, onPendingChange]);
+  useEffect(() => {
+    return () => onPendingChange?.(false);
+  }, [onPendingChange]);
   useEffect(() => {
     for (const [key, control] of pendingFocusRef.current) {
       if (pending.has(key)) continue;

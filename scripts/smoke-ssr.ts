@@ -38,7 +38,7 @@ for (const pathname of ["/login", "/r"]) {
   assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
   assert.match(response.headers.get("Content-Security-Policy")!, /frame-ancestors 'none'/);
   const html = await response.text();
-  if (pathname === "/login") assert.doesNotMatch(html, /Simular regalo adulto|Simular regalo para bebé/);
+  if (pathname === "/login") assert.doesNotMatch(html, /Simular regalo/);
   if (pathname === "/login") assert.match(html, /data-animated="false"/);
   const meta = [...html.matchAll(/<meta\b[^>]+>/gi)].map(([tag]) => tag).find((tag) => /http-equiv="content-security-policy"/i.test(tag));
   const csp = response.headers.get("Content-Security-Policy") || (meta && /content="([^"]+)"/.exec(meta)?.[1]);
@@ -115,7 +115,7 @@ try {
     const html = await authorized.text();
     if (pathname === "/" || pathname === "/familia") assert.match(html, /data-animated="false"/);
     if (pathname === "/") {
-      assert.match(html, /Simular regalo adulto/);
+      assert.match(html, /href="\/simulacion\/adulto"[^>]*>Simular regalo<\/a>/);
       assert.match(html, /Simular regalo para bebé/);
     }
     const completed = events.find((event) => event.event === "request.completed" && event.requestId === authorized.headers.get("X-Request-Id"));
@@ -133,7 +133,7 @@ try {
     assert.match(html, /Esto es una simulación y no corresponde al sorteo real\./);
     assert.match(html, /Volver al inicio/);
     assert.match(html, new RegExp(emptyMessage));
-    assert.doesNotMatch(html, /<header|<footer|Simular regalo adulto|Simular regalo para bebé/);
+    assert.doesNotMatch(html, /<header|<footer|Simular regalo/);
   }
   verifiedUserId = crypto.randomUUID();
   const forbidden = await request("/api/admin/editions", { headers: { Cookie: cookieFor(verifiedUserId) } });

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Gift } from "lucide-react";
+import { assignmentKindLabel } from "@/lib/assignment-presentation";
 import "./RevealGift.css";
 
 type Props = {
@@ -17,7 +18,7 @@ export default function RevealPresentation({ giverName, receiverName, kind, open
     <div className={`reveal-gift__box ${opened ? "reveal-gift__box--open" : ""}`} aria-hidden="true"><Gift size={86} /></div>
     <div className="reveal-gift__copy">
       <p>Hola {giverName}</p>
-      <p><strong>{kind === "baby" ? "Regalo para bebé" : "Regalo adulto"}</strong></p>
+      <p><strong>{assignmentKindLabel(kind)}</strong></p>
       <h1>{opened ? kind === "baby" ? "Regalas a un bebé..." : "Regalas a..." : "Tu Amigo Invisible de Reyes está preparado"}</h1>
       {error && <p role="alert">{error}</p>}
       {opened ? <strong className="reveal-gift__name animate-pop">{receiverName}</strong> :

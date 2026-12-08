@@ -45,7 +45,7 @@ test("all mutations share a synchronous unit guard and retain targeted optimisti
   assert.match(personHandler, /next\.enabled && !next\.isBaby && !next\.canGive && !next\.canReceive && !next\.canGiveToBabies/);
   assert.match(component, /!person\.enabled \|\| person\.isBaby \|\| !person\.hasEmail/);
   assert.match(component, /!person\.enabled \|\| person\.isBaby \|\| !person\.hasPhone/);
-  assert.doesNotMatch(component, /pending\.size|person:\$\{/);
+  assert.doesNotMatch(component, /person:\$\{/);
 });
 
 test("saving feedback is unit-local, accessible and does not steal focus from another control", async () => {
@@ -90,7 +90,7 @@ test("member names stay visible during horizontal scrolling below the sticky cor
   assert.match(styles, /\.edition-configurator__saving-veil \{[^}]*z-index: 4;/);
 });
 
-test("only edition detail opts into the optional admin shell hook", async () => {
+test("both edition phases opt into the optional admin shell hook and the legacy draw route redirects", async () => {
   const [layout, detail, draw, deliveries] = await Promise.all([
     readFile(new URL("../src/layouts/AdminLayout.astro", import.meta.url), "utf8"),
     readFile(new URL("../src/pages/ediciones/[id]/index.astro", import.meta.url), "utf8"),
@@ -101,7 +101,9 @@ test("only edition detail opts into the optional admin shell hook", async () => 
   assert.match(layout, /shellClass\?: string/);
   assert.match(layout, /class:list=\{\["page-shell", "page-stack", shellClass\]\}/);
   assert.match(detail, /<AdminLayout[^>]*shellClass="edition-detail-shell"/);
-  assert.doesNotMatch(draw + deliveries, /edition-detail-shell/);
+  assert.match(deliveries, /<AdminLayout[^>]*shellClass="edition-detail-shell"/);
+  assert.match(draw, /return Astro\.redirect/);
+  assert.doesNotMatch(draw, /<AdminLayout/);
 });
 
 test("mobile edition detail flattens all outer cards without changing desktop or shared Card styles", async () => {

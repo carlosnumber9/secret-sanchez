@@ -46,6 +46,37 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
   const refreshError = refreshFailed || needsRefresh;
   const attempt = operation.attempt;
   const lifetime = useRef(createAsyncLifetime());
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [receiverWidth, setReceiverWidth] = useState<number>();
+
+  useEffect(() => {
+    const table = tableRef.current;
+    const receiver = table?.querySelector<HTMLElement>(".delivery-panel__receiver");
+    const text = receiver?.querySelector("span");
+    const button = receiver?.querySelector("button");
+    const context = document.createElement("canvas").getContext("2d");
+    if (!table || !receiver || !text || !button || !context) return;
+    let active = true;
+    const measure = () => {
+      if (!active) return;
+      const style = getComputedStyle(text);
+      context.font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const letterSpacing = Number.parseFloat(style.letterSpacing) || 0;
+      const textWidth = Math.max(...["Oculto", ...deliveries.map(delivery => delivery.receiverName)].map(name =>
+        context.measureText(name).width + Array.from(name).length * letterSpacing
+      ));
+      const gap = Number.parseFloat(getComputedStyle(receiver).columnGap) || 0;
+      setReceiverWidth(Math.ceil(textWidth + gap + button.getBoundingClientRect().width));
+    };
+    measure();
+    void document.fonts.ready.then(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(table.parentElement ?? table);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [deliveries]);
 
   useEffect(() => {
     lifetime.current.activate();
@@ -189,7 +220,7 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
     finally { if (completion.isCurrent()) { busyRef.current = false; setBusy(false); } }
   }
 
-  return <section className="stack">
+  return <section className="stack delivery-workspace">
     {safeDelivery && <p><strong>Entorno no productivo:</strong> los mensajes se redirigen obligatoriamente a los destinatarios seguros configurados; no se envían a los contactos guardados de la edición.</p>}
     <p>En email, «Enviado» confirma que el correo fue aceptado para envío. La apertura del enlace se muestra por separado.</p>
     {deliveries.some(delivery => delivery.emailStatus === "unknown" || delivery.whatsappStatus === "unknown") && <p>Los envíos con resultado incierto requieren revisión antes de usar «Reenviar seleccionados». No se reintentan automáticamente.</p>}
@@ -203,18 +234,26 @@ export default function DeliveryStatusPanel({ deliveries: initialDeliveries, edi
     </div>
     <Button disabled={busy} variant="outline" type="button" onClick={() => void refreshOnly()}>Actualizar estados</Button>
     {message && <p role="status">{message}</p>}
-    <section className="delivery-panel">
-      {deliveries.map((delivery) => <article className="delivery-panel__row" key={delivery.id}>
-        <label><input type="checkbox" checked={selected.includes(delivery.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, delivery.id] : current.filter((id) => id !== delivery.id))} aria-label={`Seleccionar ${delivery.name}, regalo ${assignmentKindLabel(delivery.kind)}`} /></label>
-        <div className="delivery-panel__person"><h3>{delivery.name}</h3><p>Regalo {assignmentKindLabel(delivery.kind)} · {delivery.opened ? "Enlace abierto" : delivery.legacyToken ? "Enlace antiguo no recuperable" : "Sin abrir"}</p></div>
-        <div className="delivery-panel__receiver">
-          <div><h4>Familiar asignado</h4><p>{visibleAssignments.has(delivery.id) ? delivery.receiverName : "Oculto"}</p></div>
-          <Button variant="outline" className="size-10" size="icon-lg" type="button" onClick={() => setVisibleAssignments(current => toggleAssignmentVisibility(current, delivery.id))} aria-label={`${visibleAssignments.has(delivery.id) ? "Ocultar" : "Mostrar"} familiar asignado de ${delivery.name}, regalo ${assignmentKindLabel(delivery.kind)}`} aria-pressed={visibleAssignments.has(delivery.id)}><span className="sr-only">{visibleAssignments.has(delivery.id) ? "Ocultar familiar asignado" : "Mostrar familiar asignado"}</span>{visibleAssignments.has(delivery.id) ? <EyeOff size={19} /> : <Eye size={19} />}</Button>
-        </div>
-        <Badge className="delivery-panel__status" variant={delivery.emailStatus === "failed" ? "destructive" : "outline"}><Mail size={18} />Email {labels[delivery.emailStatus]}</Badge>
-        <Badge className="delivery-panel__status" variant={delivery.whatsappStatus === "failed" ? "destructive" : "outline"}><MessageCircle size={18} />WhatsApp {labels[delivery.whatsappStatus]}</Badge>
-        <Button variant="outline" className="size-10" size="icon-lg" type="button" disabled={busy || delivery.legacyToken} onClick={() => copyLink(delivery)} aria-label={`Copiar enlace de ${delivery.name}, regalo ${assignmentKindLabel(delivery.kind)}`}><Copy size={19} /></Button>
-      </article>)}
-    </section>
+    <div className="delivery-panel" role="region" aria-label="Asignaciones y estado de los mensajes" tabIndex={0}>
+      <table className="delivery-panel__table" ref={tableRef}>
+        <thead><tr><th scope="col" className="delivery-panel__name">Nombre</th><th scope="col">Seleccionar</th><th scope="col">Regalo</th><th scope="col" className="delivery-panel__receiver-column">Familiar asignado</th><th scope="col">Email</th><th scope="col">WhatsApp</th><th scope="col">Enlace</th><th scope="col">Copia de respaldo</th></tr></thead>
+        <tbody>
+      {deliveries.map((delivery) => <tr key={delivery.id}>
+        <th scope="row" className="delivery-panel__name">{delivery.name}</th>
+        <td><input type="checkbox" disabled={busy} checked={selected.includes(delivery.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, delivery.id] : current.filter((id) => id !== delivery.id))} aria-label={`Seleccionar ${delivery.name}, ${assignmentKindLabel(delivery.kind)}`} /></td>
+        <td>{assignmentKindLabel(delivery.kind)}</td>
+        <td className="delivery-panel__receiver-column"><div className="delivery-panel__receiver" style={{ minWidth: receiverWidth }}>
+          <span>{visibleAssignments.has(delivery.id) ? delivery.receiverName : "Oculto"}</span>
+          <Button variant="outline" className="size-10" size="icon-lg" type="button" onClick={() => setVisibleAssignments(current => toggleAssignmentVisibility(current, delivery.id))} aria-label={`${visibleAssignments.has(delivery.id) ? "Ocultar" : "Mostrar"} familiar asignado de ${delivery.name}, ${assignmentKindLabel(delivery.kind)}`} aria-pressed={visibleAssignments.has(delivery.id)}><span className="sr-only">{visibleAssignments.has(delivery.id) ? "Ocultar familiar asignado" : "Mostrar familiar asignado"}</span>{visibleAssignments.has(delivery.id) ? <EyeOff size={19} /> : <Eye size={19} />}</Button>
+        </div></td>
+        <td><Badge className="delivery-panel__status" variant={delivery.emailStatus === "failed" ? "destructive" : "outline"}><Mail size={18} />{delivery.emailStatus === "pending" ? "Pendiente de enviar" : labels[delivery.emailStatus]}</Badge></td>
+        <td><Badge className="delivery-panel__status" variant={delivery.whatsappStatus === "failed" ? "destructive" : "outline"}><MessageCircle size={18} />{labels[delivery.whatsappStatus]}</Badge></td>
+        <td>{delivery.opened ? "Enlace abierto" : delivery.legacyToken ? "Enlace antiguo no recuperable" : "Sin abrir"}</td>
+        <td><Button variant="outline" className="size-10" size="icon-lg" type="button" disabled={busy || delivery.legacyToken} onClick={() => copyLink(delivery)} aria-label={`Copiar enlace de ${delivery.name}, ${assignmentKindLabel(delivery.kind)}`}><Copy size={19} /></Button></td>
+      </tr>)}
+        </tbody>
+      </table>
+      {!deliveries.length && <p>No hay entregas en este reparto.</p>}
+    </div>
   </section>;
 }

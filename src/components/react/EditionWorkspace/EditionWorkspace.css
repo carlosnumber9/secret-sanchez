@@ -31,4 +31,13 @@
     padding-inline: 1rem;
     overflow-wrap: anywhere;
   }
+
+  .edition-detail-shell .draw-generator {
+    padding: 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
 }

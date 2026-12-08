@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assignmentKindLabel, toggleAssignmentVisibility } from "../src/lib/assignment-presentation";
 
-test("assignment labels distinguish adult and infant gifts", () => {
-  assert.equal(assignmentKindLabel("adult"), "adulto");
-  assert.equal(assignmentKindLabel("baby"), "infantil");
+test("assignment labels only differentiate gifts for babies", () => {
+  assert.equal(assignmentKindLabel("adult"), "Regalo");
+  assert.equal(assignmentKindLabel("baby"), "Regalo para bebé");
 });
 
 test("assignment visibility toggles locally without mutating prior state", () => {

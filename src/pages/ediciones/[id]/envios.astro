@@ -4,11 +4,13 @@ import DeliveryStatusPanel from "@/components/react/DeliveryStatusPanel/Delivery
 import { getEnv } from "@/lib/env";
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import { getEditionAppState } from "@/actions/editionData";
+import EditionPhaseTabs from "@/components/react/EditionPhaseTabs/EditionPhaseTabs";
+import "@/components/react/EditionWorkspace/EditionWorkspace.css";
 
 const id = Astro.params.id!;
 const state = await getEditionAppState(Astro.locals.admin.id, id, "deliveries");
 ---
-<AdminLayout title={`Envíos · ${state.edition.name}`}>
-  <div class="section-header"><h1>Envíos de {state.edition.name}</h1><p>Estado de email y WhatsApp, reenvíos, enlaces de respaldo y aperturas del intento vigente.</p></div>
-  {state.currentDraw ? <Card><DeliveryStatusPanel client:load deliveries={state.deliveries} editionId={id} safeDelivery={getEnv().environment !== "production"} /></Card> : <p>No hay un reparto vigente.</p>}
+<AdminLayout title={state.edition.name} shellClass="edition-detail-shell">
+  <EditionPhaseTabs edition={state.edition} phase="status" hasDraw={Boolean(state.currentDraw)} />
+  {state.currentDraw ? <Card class="edition-delivery-card"><DeliveryStatusPanel client:load deliveries={state.deliveries} editionId={id} safeDelivery={getEnv().environment !== "production"} /></Card> : <p class="edition-delivery-empty">No hay un reparto vigente. Vuelve a Participantes para prepararlo.</p>}
 </AdminLayout>
