@@ -132,8 +132,10 @@ Todas las páginas comparten un footer sencillo con el tema oscuro y el texto «
 - Ocultar el editor de reglas y exclusiones; la ayuda explica las reglas predeterminadas sin alterar configuraciones anteriores.
 - Validar viabilidad antes de habilitar el botón.
 - Configurar núcleos, participantes y roles antes del reparto.
-- Participa, Regala, Recibe y canales se actualizan inmediatamente de forma optimista; un rechazo del servidor restaura el valor anterior y muestra el error. Solo se bloquean la persona pendiente y los controles de unidad que dependen de ella, no toda la edición.
+- Cada unidad presenta una tabla semántica sencilla con nombre y una columna por opción: Participa, Regala a adultos, Recibe de adultos, Regala a bebés, Email y WhatsApp. Las filas muestran solo casillas con nombre accesible que identifica la opción y la persona, de 26 × 26 px (el doble de la casilla nativa de referencia de 13 px, sin tamaño personalizado previo). La cabecera opaca queda fija dentro de un contenedor con altura máxima de 28 rem y desplazamiento local; en móvil, el desplazamiento horizontal permanece dentro de la unidad.
+- Participa, Regala, Recibe y canales se actualizan inmediatamente de forma optimista; un rechazo del servidor restaura el valor anterior y muestra el error. Durante cualquier guardado se bloquean todos los controles de esa unidad, con exclusión síncrona de peticiones solapadas, estado accesible y un velo blanco muy tenue que pulsa recortado al contenedor redondeado. Con movimiento reducido el velo queda estático. Las demás unidades siguen siendo interactivas; no hay bloqueo ni velo global. El foco vuelve al control tras guardar si el navegador lo perdió al deshabilitarlo y no se ha movido a otro elemento.
 - Solicitar confirmación al generar, revocar o borrar.
+- Al desplazar horizontalmente la tabla de una unidad, la columna de nombres permanece fija a la izquierda con fondo opaco. La celda «Nombre» queda fija en ambos ejes, por encima de las filas y del resto de cabeceras; el velo de guardado sigue cubriendo toda la unidad.
 - No mostrar el mapa completo de asignaciones.
 - Tras completar, dirigir al panel de envíos.
 
