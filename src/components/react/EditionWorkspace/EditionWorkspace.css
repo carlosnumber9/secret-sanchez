@@ -1,3 +1,7 @@
+.edition-workspace__revert {
+  padding-inline: 1.25rem;
+}
+
 @media (max-width: 720px) {
   .page-shell.edition-detail-shell {
     padding-inline: 0;
@@ -25,6 +29,7 @@
 
   .edition-detail-shell .edition-workspace__heading,
   .edition-detail-shell .edition-workspace__actions,
+  .edition-detail-shell .edition-workspace__revert,
   .edition-detail-shell .edition-workspace__section > h2,
   .edition-detail-shell .edition-workspace__section > p,
   .edition-detail-shell .edition-workspace__content--inset {

@@ -35,9 +35,9 @@ export default function EditionWorkspace({ initialState }: { initialState: Editi
       <EditionConfigurator key={`people-${version}`} editionId={edition.id} initialIslands={state.islands} initialPeople={state.people} locked={locked} onPendingChange={setConfigurationPending} />
     </div></CardContent></Card>
     {!currentDraw && edition.status !== "archived" && <DrawGenerator editionId={edition.id} onGenerated={refresh} onPendingChange={setGenerationPending} disabled={configurationPending} />}
-    {currentDraw && <Card className="edition-workspace__card bg-[var(--glass-secondary)]"><CardContent className="edition-workspace__content edition-workspace__content--inset"><div className="stack"><h2>Revertir intento {currentDraw.attemptNumber}</h2>
-      <RevokeDraw editionId={edition.id} drawId={currentDraw.id} exposure={state.exposure} onRevoked={refresh} />
-    </div></CardContent></Card>}
+    {currentDraw && <div className="edition-workspace__revert">
+      <RevokeDraw key={currentDraw.id} editionId={edition.id} drawId={currentDraw.id} onRevoked={refresh} />
+    </div>}
     {state.revokedAttempts.length > 0 && <Card className="edition-workspace__card"><CardContent className="edition-workspace__content edition-workspace__content--inset"><div className="stack"><h2>Intentos anulados</h2>
       {state.revokedAttempts.map(attempt => <p key={attempt.id}>Intento {attempt.attemptNumber} · anulado</p>)}
     </div></CardContent></Card>}

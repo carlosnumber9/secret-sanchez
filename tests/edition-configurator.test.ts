@@ -114,13 +114,14 @@ test("mobile edition detail flattens all outer cards without changing desktop or
 
   assert.match(component, /import "\.\/EditionWorkspace\.css"/);
   const cards = component.match(/<Card className="[^"]*"/g) ?? [];
-  assert.equal(cards.length, 3);
+  assert.equal(cards.length, 2);
   assert.ok(cards.every(card => card.includes("edition-workspace__card")));
   const contents = component.match(/<CardContent className="[^"]*"/g) ?? [];
-  assert.equal(contents.length, 3);
+  assert.equal(contents.length, 2);
   assert.ok(contents.every(content => content.includes("edition-workspace__content")));
-  assert.equal(contents.filter(content => content.includes("edition-workspace__content--inset")).length, 2);
-  assert.match(styles, /^@media \(max-width: 720px\) \{/);
+  assert.equal(contents.filter(content => content.includes("edition-workspace__content--inset")).length, 1);
+  assert.match(component, /currentDraw && <div className="edition-workspace__revert">/);
+  assert.match(styles, /@media \(max-width: 720px\) \{/);
   assert.match(styles, /\.page-shell\.edition-detail-shell \{[^}]*padding-inline: 0;[^}]*grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(styles, /\.edition-detail-shell > \*,[\s\S]*min-width: 0;/);
   assert.match(styles, /\.edition-detail-shell \.edition-workspace__card \{[^}]*padding: 0;[^}]*border: 0;[^}]*border-radius: 0;[^}]*background: transparent;[^}]*box-shadow: none;[^}]*backdrop-filter: none;/);
