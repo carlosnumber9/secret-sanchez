@@ -4,6 +4,7 @@
 }
 
 .delivery-panel {
+  position: relative;
   max-height: 28rem;
   overflow: auto;
   overscroll-behavior-x: contain;
