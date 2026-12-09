@@ -63,8 +63,11 @@ document.addEventListener("astro:before-swap", (rawEvent) => {
     recovery = setTimeout(recover, 2000);
     removeSnapshot();
     const main = view();
-    if (main && !motion.matches) snapshot = createVisualSnapshot(main);
-    transitions.prepare(view(event.newDocument));
+    const incoming = view(event.newDocument);
+    const enteringReveal = incoming?.matches("[data-public-reveal]") ?? false;
+    if (enteringReveal) removeSnapshot();
+    if (main && !main.matches("[data-public-reveal]") && !enteringReveal && !motion.matches) snapshot = createVisualSnapshot(main);
+    transitions.prepare(incoming);
   } catch {
     recover();
   }
