@@ -11,9 +11,10 @@ interface Props {
   showFooter?: boolean;
   showSimulationLinks?: boolean;
   animatedBackground?: boolean;
+  showBackground?: boolean;
 }
 
-const { title, description = "Amigo Invisible familiar para Reyes.", showLogout = false, showFooter = true, showSimulationLinks = false, animatedBackground = true } = Astro.props;
+const { title, description = "Amigo Invisible familiar para Reyes.", showLogout = false, showFooter = true, showSimulationLinks = false, animatedBackground = true, showBackground = true } = Astro.props;
 ---
 
 <!doctype html>
@@ -36,7 +37,7 @@ const { title, description = "Amigo Invisible familiar para Reyes.", showLogout 
       import "@/lib/browser-diagnostics";
       import "@/lib/page-transitions";
     </script>
-    <ThreeGiftBackground animated={animatedBackground} />
+    {showBackground && <ThreeGiftBackground animated={animatedBackground} />}
     <div class="app-content-layer">
       <slot />
       {showFooter && <Footer showLogout={showLogout} showSimulationLinks={showSimulationLinks} />}

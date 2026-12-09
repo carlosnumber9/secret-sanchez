@@ -9,27 +9,91 @@ interface Props {
 const { title, simulation = false } = Astro.props;
 ---
 
-<BaseLayout title={`${title} | Secret Sánchez`} showFooter={false}>
-  <main class:list={{ "public-reveal-layout--simulation": simulation }}>
-    <div class:list={["page-shell", simulation && "public-reveal-layout__shell"]}>
+<BaseLayout title={`${title} | Secret Sánchez`} showFooter={false} showBackground={false}>
+  <main data-public-reveal class:list={["public-reveal-layout", simulation && "public-reveal-layout--simulation"]}>
+    <div class="page-shell public-reveal-layout__shell">
       <slot />
     </div>
   </main>
 </BaseLayout>
 
+<script>
+  const preventRevealCopy = (event: ClipboardEvent) => {
+    const main = document.querySelector<HTMLElement>("main[data-public-reveal]");
+    const selection = window.getSelection();
+    if (main && selection?.anchorNode && main.contains(selection.anchorNode)) event.preventDefault();
+  };
+  const installRevealCopyGuard = () => {
+    if (!document.querySelector("main[data-public-reveal]")) return;
+    document.addEventListener("copy", preventRevealCopy);
+    document.addEventListener("cut", preventRevealCopy);
+  };
+  const removeRevealCopyGuard = () => {
+    document.removeEventListener("copy", preventRevealCopy);
+    document.removeEventListener("cut", preventRevealCopy);
+  };
+  installRevealCopyGuard();
+  document.addEventListener("astro:page-load", installRevealCopyGuard);
+  document.addEventListener("astro:before-swap", removeRevealCopyGuard);
+</script>
+
 <style is:global>
-  .public-reveal-layout--simulation {
+  html:has(main[data-public-reveal]),
+  body:has(main[data-public-reveal]) {
+    background: #fff !important;
+    background-image: none !important;
+  }
+
+  body:has(main[data-public-reveal]) .three-gift-background {
+    display: none;
+  }
+
+  main[data-public-reveal]:has([data-reveal-loading]) .simulation-notice {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  main[data-public-reveal]:has(.reveal-gift--intro-blank) .simulation-notice,
+  main[data-public-reveal]:has(.reveal-gift--intro-card) .simulation-notice {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .reveal-gift--message:not([data-reveal-loading]) {
+    animation: reveal-message-entry 0.45s ease-out both;
+  }
+
+  @keyframes reveal-message-entry {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal-gift--message:not([data-reveal-loading]) {
+      animation: none;
+    }
+  }
+
+  main.public-reveal-layout {
     display: flex;
-    flex: 1;
+    min-height: 100dvh;
+    flex: 1 0 auto;
+    padding-block: var(--reveal-page-inset, 0.75rem);
   }
 
   .public-reveal-layout__shell {
     display: flex;
+    width: min(1180px, 100%);
     flex-direction: column;
     flex: 1;
   }
 
-  .public-reveal-layout--simulation .reveal-gift {
-    min-height: max(360px, calc(100dvh - 14rem));
+  main.public-reveal-layout:not(.public-reveal-layout--simulation) {
+    min-height: 100dvh;
+    overflow: clip;
+  }
+
+  .public-reveal-layout--simulation .simulation-notice {
+    margin-top: auto;
   }
 </style>

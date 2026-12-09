@@ -85,7 +85,7 @@ test("delivery uses a scrollable semantic table without changing sending and rec
   assert.doesNotMatch(styles, /veil|position: fixed/);
 });
 
-test("delivery labels differentiate only baby gifts and clarify pending email", async () => {
+test("delivery labels differentiate baby gifts while the reveal avoids a separate kind label", async () => {
   const panel = await source("components/react/DeliveryStatusPanel/DeliveryStatusPanel.tsx");
   const reveal = await source("components/react/RevealGift/RevealPresentation.tsx");
   const footer = await source("components/Footer/Footer.astro");
@@ -94,7 +94,9 @@ test("delivery labels differentiate only baby gifts and clarify pending email", 
   assert.match(panel, /<MessageCircle size=\{18\} \/>\{labels\[delivery.whatsappStatus\]\}/);
   assert.match(panel, /<td>\{assignmentKindLabel\(delivery.kind\)\}<\/td>/);
   assert.doesNotMatch(panel, /regalo \$\{assignmentKindLabel/);
-  assert.match(reveal, /<strong>\{assignmentKindLabel\(kind\)\}<\/strong>/);
+  assert.doesNotMatch(reveal, /assignmentKindLabel|Regalo para bebé/);
+  assert.match(reveal, /kind === "baby" \? "Eres el amigo invisible de un bebé" : "Tu Amigo Invisible de Reyes está preparado"/);
+  assert.match(reveal, /opened \? "Regalas a\.\.\."/);
   assert.match(footer, /href="\/simulacion\/adulto">Simular regalo<\/a>/);
   assert.doesNotMatch(panel + reveal + footer, /[Rr]egalo adulto/);
 });

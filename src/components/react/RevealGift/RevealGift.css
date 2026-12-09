@@ -1,66 +1,257 @@
 .reveal-gift {
+  position: relative;
   display: grid;
-  min-height: min(720px, calc(100vh - 64px));
-  place-items: center;
-  gap: var(--space-xl);
-  padding: clamp(2rem, 7vw, 5rem);
-  text-align: center;
+  width: 100%;
+  height: calc(100dvh - 2 * var(--reveal-page-inset));
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(0.65rem, 2dvh, 1.4rem);
+  padding: clamp(0.75rem, 2.5dvh, 1.75rem) clamp(0.75rem, 3vw, 2rem);
   color: var(--primary-foreground);
+  text-align: center;
   background: var(--glass-primary);
   border: 1px solid color-mix(in oklch, var(--primary) 82%, var(--border));
   border-radius: var(--radius-4xl);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.reveal-gift__confetti {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reveal-gift--finished {
+  grid-template-rows: auto;
+  gap: 0;
+}
+
+.reveal-gift--recentered {
+  grid-template-rows: auto;
+  gap: 0;
+}
+
+.reveal-gift--recentered .reveal-gift__box {
+  position: absolute;
+  min-height: 0;
+  overflow: visible;
+}
+
+.reveal-gift--intro-blank {
+  opacity: 0;
+}
+
+.reveal-gift--intro-blank .reveal-gift__copy,
+.reveal-gift--intro-blank .reveal-gift__box,
+.reveal-gift--intro-card .reveal-gift__copy,
+.reveal-gift--intro-card .reveal-gift__box {
+  opacity: 0;
+}
+
+.reveal-gift__confetti-piece {
+  position: absolute;
+  top: 0;
+  display: block;
+  border-radius: 1px;
+  transform: rotate(var(--piece-tilt));
 }
 
 .reveal-gift__box {
+  position: relative;
+  z-index: 1;
   display: grid;
-  width: 160px;
-  height: 160px;
+  width: min(100%, 420px, 64dvh);
+  min-height: 0;
+  aspect-ratio: 4 / 3;
   place-items: center;
-  color: var(--primary);
-  background: var(--glass-card);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-4xl);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--shadow-sm);
-  transition: transform 260ms ease;
 }
 
-.reveal-gift__box--open {
-  transform: translateY(-8px) rotate(-2deg) scale(1.04);
+.reveal-gift--message {
+  grid-template-rows: 1fr;
+  align-items: center;
+}
+
+.reveal-gift[data-reveal-loading] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reveal-gift__gift-button {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 1rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reveal-gift__gift-button:focus-visible {
+  outline: 3px solid var(--primary-foreground);
+  outline-offset: 4px;
+}
+
+.reveal-gift__gift-button:disabled {
+  cursor: default;
+}
+
+.reveal-gift__scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.reveal-gift__fallback {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: 1;
+  width: min(140px, 35vw, 18dvh);
+  height: auto;
+  color: var(--primary-foreground);
+  transform: translate(-50%, -50%);
+}
+
+.reveal-gift__instruction {
+  color: color-mix(in oklch, var(--primary-foreground) 86%, transparent);
+  font-size: clamp(0.85rem, 2.2dvh, 1.1rem);
+  line-height: 1.25;
 }
 
 .reveal-gift__copy {
+  position: relative;
+  z-index: 1;
   display: grid;
+  width: min(100%, 760px);
   justify-items: center;
-  gap: var(--space-lg);
-  max-width: 760px;
+  gap: clamp(0.45rem, 1.6dvh, 1rem);
 }
 
 .reveal-gift__copy p {
   color: color-mix(in oklch, var(--primary-foreground) 86%, transparent);
-  font-size: 1.2rem;
+  font-size: clamp(0.7rem, min(2.3dvh, calc(70vw / var(--reveal-text-length, 1))), 1.15rem);
   font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.reveal-gift__copy h1 {
+  max-width: 100%;
+  font-size: clamp(1.15rem, 4.2dvh, 2.5rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.reveal-gift__error {
+  max-width: 100%;
 }
 
 .reveal-gift__name {
   display: block;
+  max-width: 100%;
   color: var(--primary-foreground);
   font-family: var(--font-heading);
-  font-size: clamp(3rem, 9vw, 7rem);
-  line-height: 1;
+  font-size: clamp(0.7rem, min(9vw, 8dvh, calc(70vw / var(--reveal-text-length, 1))), 5rem);
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.reveal-gift__name--in-flight {
+  opacity: 0;
+}
+
+.reveal-gift__flight-mask {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reveal-gift__flight {
+  position: absolute;
+  color: var(--primary-foreground);
+}
+
+.public-reveal-layout {
+  --reveal-page-inset: clamp(0.5rem, 1.5dvh, 1rem);
+  padding-block: var(--reveal-page-inset);
+}
+
+main.public-reveal-layout {
+  background: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.public-reveal-layout__shell {
+  display: flex;
+  min-height: calc(100dvh - 2 * var(--reveal-page-inset));
+  flex-direction: column;
+}
+
+.public-reveal-layout__shell > .reveal-gift {
+  flex: 0 0 auto;
 }
 
 @media (max-width: 560px) {
   .reveal-gift {
-    min-height: calc(100svh - var(--page-block-space) - var(--page-block-space));
-    gap: var(--space-lg);
-    padding: var(--space-lg);
+    gap: clamp(0.5rem, 1.7dvh, 0.9rem);
+    padding: clamp(0.6rem, 2dvh, 1rem) 0.65rem;
   }
 
   .reveal-gift__box {
-    width: 120px;
-    height: 120px;
+    width: min(100%, 420px, 64dvh);
+  }
+}
+
+@media (max-height: 520px) {
+  .reveal-gift {
+    padding-block: 0.35rem;
+  }
+
+  .reveal-gift__box {
+    width: min(100%, 40dvh);
+  }
+
+  .reveal-gift__copy {
+    gap: 0.25rem;
+  }
+
+  .reveal-gift__copy h1 {
+    font-size: clamp(1rem, 4.5dvh, 1.5rem);
+  }
+
+  .reveal-gift__copy p {
+    font-size: clamp(0.65rem, min(1.8dvh, calc(70vw / var(--reveal-text-length, 1))), 0.9rem);
+  }
+
+  .reveal-gift__name {
+    font-size: clamp(0.65rem, min(9vw, 5dvh, calc(70vw / var(--reveal-text-length, 1))), 1.5rem);
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-gift__confetti {
+    display: none;
+  }
+
+  .reveal-gift__box--open {
+    transform: none;
+  }
+
+  .reveal-gift__name {
+    animation: none !important;
   }
 }

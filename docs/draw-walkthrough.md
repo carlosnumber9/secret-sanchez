@@ -150,6 +150,25 @@ Cada enlace corresponde a una asignación concreta, adulta o infantil; debe cons
 La apertura pública se registra separadamente del envío. Los tokens de intentos revocados o ediciones eliminadas
 no revelan información.
 
+La pantalla de revelación no permite seleccionar ni copiar texto mediante el navegador. Al entrar muestra un fondo
+blanco vacío mientras prepara los datos, la página, las fuentes y la escena 3D; la espera está acotada y usa un icono
+alternativo si WebGL, el modelo o el contexto gráfico no están disponibles. Después aparece la tarjeta con una escala
+elástica y, tras una breve pausa, entran juntos el texto y la caja. Los errores y enlaces inválidos muestran un mensaje
+con una entrada más breve. Con movimiento reducido se omiten las esperas y escalas de entrada.
+La caja 3D existente rota suavemente en el sitio y el texto indica «Toca el regalo para revelar su nombre». El regalo
+es un botón accesible por tacto, Enter y Espacio. Al activarlo, gira rápidamente, desacelera de frente, da un pequeño
+salto y abre la tapa. El receptor no aparece hasta que termina la apertura y la API confirma que el enlace sigue vigente;
+si la API tarda, la caja mantiene la tapa abierta. Entonces el nombre emerge desde la boca real del modelo 3D y viaja
+hacia su posición final mientras la caja amplía y desvanece su imagen. El recorrido dura un segundo, con una salida
+inicial de 0,3 segundos. El origen se proyecta desde la cámara 3D y se adapta al viewport. El confeti empieza tras la
+apertura y la confirmación de API. Si la API falla, la escena se reinicia y se puede reintentar sin mostrar un receptor
+anterior. Si WebGL o el modelo fallan, la interacción conserva un icono de regalo pulsable y la revelación sigue
+disponible. El movimiento reducido abre sin animar ni mostrar efectos decorativos. La presentación se centra como un
+conjunto vertical y se adapta al alto y ancho del viewport; aún no se ha validado en dispositivos físicos iOS/Android. En simulación,
+el aviso y el enlace de regreso quedan después de esa primera pantalla.
+El encuadre inicial acerca el regalo dentro de una zona 4:3 para reducir el espacio vacío y mantener juntos el objeto y los textos. Tras revelar, el saludo muestra el nombre de quien regala seguido de coma, sin «Hola».
+La simulación administrativa comparte la presentación, pero abre solo su pareja localmente.
+
 Las simulaciones administrativas permiten ver la presentación sin abrir enlaces reales ni modificar el reparto.
 No son una verificación de notificaciones, tokens o asignaciones persistidas; ver [simulaciones](./reveal-simulation.md).
 

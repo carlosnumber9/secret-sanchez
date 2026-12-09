@@ -93,6 +93,7 @@ No exponer variables privadas en codigo cliente, paginas publicas, logs o payloa
 - `src/components`: componentes Astro reutilizables.
 - `src/components/react`: islas React interactivas.
 - `src/components/react/EditionPhaseTabs`: cabecera compartida de las fases Participantes y Estado del reparto; `EditionWorkspace` coordina configuración, generación y reversión. `EditionWorkspace.css` comparte el detalle móvil con la página de entregas.
+- `src/components/react/RevealGift`: presentación pública y de simulación, con la escena 3D existente como regalo interactivo y alternativa pulsable cuando WebGL no está disponible. Mantener el receptor oculto hasta la confirmación de API y la apertura de escena; el aviso de simulación queda después de la primera pantalla.
 - `src/actions`: casos de uso autorizados; `drawLifecycle.ts` coordina generación y revocación.
 - `src/db/schema.ts`: schema Drizzle.
 - `src/db/queries`: acceso persistente a datos.
