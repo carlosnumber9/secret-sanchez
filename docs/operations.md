@@ -15,6 +15,8 @@ El proyecto anterior sin sufijo queda fuera de la topología y puede retirarse d
 
 En Production, `APP_URL` debe coincidir con el dominio canónico; en desarrollo y Preview, `PRODUCTION_APP_URL` debe referenciarlo y `APP_URL` debe conservar un origen independiente. Si hay callbacks o URLs permitidas en Supabase, Gmail/Resend o Kapso, revisar también su configuración externa: no se actualiza al editar este repositorio. Production tiene aplicadas las migraciones `0008`–`0012`; otros entornos pueden requerir su aplicación autorizada para habilitar funciones respaldadas por tablas opcionales.
 
+El 10 de diciembre de 2026 se corrigió `APP_URL` de Production en Vercel para usar el dominio canónico, separándolo de la variable de Preview sin modificar el valor de esta última. El cambio requiere un nuevo despliegue para entrar en vigor. Los correos ya enviados no se actualizan: si su enlace apunta al antiguo `secret-sanchez.vercel.app`, sustituir únicamente el origen por `https://secret-sanchez-2amj.vercel.app`, conservando `/r` y el fragmento completo. Esto no regenera ni reactiva tokens: un enlace revocado sigue siendo inválido. No reenviar mensajes automáticamente.
+
 ## Entornos
 
 La configuración histórica compartía Supabase. El código exige ahora proyectos independientes para desarrollo y Preview y rechaza las conexiones compartidas. El aislamiento real queda pendiente de provisionamiento y configuración por el propietario. Durante aquella actualización no se exportaron datos ni se modificaron secretos remotos. La consolidación posterior autorizada se describe al final de este documento.
