@@ -34,6 +34,8 @@ const request = async (pathname: string, options?: RequestInit) => {
 for (const pathname of ["/login", "/r"]) {
   const response = await request(pathname);
   assert.equal(response.status, 200, pathname);
+  assert.match(response.headers.get("Content-Type") ?? "", /^text\/html\b/i);
+  assert.equal(response.headers.get("Content-Disposition"), null);
   assert.match(response.headers.get("Cache-Control")!, /no-store/);
   assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
   assert.match(response.headers.get("Content-Security-Policy")!, /frame-ancestors 'none'/);

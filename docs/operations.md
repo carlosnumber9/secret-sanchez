@@ -32,6 +32,8 @@ La configuración histórica compartía Supabase. El código exige ahora proyect
 Para funciones serverless, `DATABASE_URL` debe usar una conexión compatible con el pooler de transacciones de
 Supabase. El cliente Drizzle desactiva prepared statements y limita conexiones.
 
+GSAP se incluye en el bundle SSR mediante `vite.ssr.noExternal`. No externalizarlo: la importación nombrada desde su paquete CommonJS puede fallar en Vercel antes de renderizar `/r`, devolviendo un 500 vacío que algunos navegadores descargan como `r.txt`. Tras publicar cambios de revelación, comprobar `GET /r` sin token: debe devolver 200 y `Content-Type: text/html`, sin `Content-Disposition`. Esta comprobación no abre ningún regalo.
+
 ## Migraciones
 
 Drizzle es la única autoridad. Revisar manualmente el SQL, hacer backup y aplicar `npm run db:migrate` una sola vez

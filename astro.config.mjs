@@ -16,6 +16,9 @@ export default defineConfig({
   },
 
   vite: {
+    ssr: {
+      noExternal: ["gsap"]
+    },
     plugins: [tailwindcss()]
   }
 });
