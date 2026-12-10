@@ -95,12 +95,15 @@ usar **Actualizar datos (solo lectura)**: no volver a generar para resolver un e
 
 ## 5. Revisar Estado del reparto
 
-La tabla muestra una fila por encargo, no necesariamente una por persona:
+Las entregas se separan en dos tablas, sin columna Regalo, con una fila por encargo, no necesariamente una por persona:
 
-- **Regalo** corresponde al reparto adulto.
-- **Regalo para bebé** corresponde al reparto infantil.
+- **Sorteo principal** contiene los encargos del reparto adulto.
+- **Sorteo para bebés** contiene los encargos del reparto infantil.
+- Los controles de envío y la selección se comparten entre ambas tablas.
+- La primera fila después de cada cabecera permite seleccionar o deseleccionar todos los encargos de esa tabla sin cambiar la selección de la otra; la casilla muestra un estado parcial si solo hay algunos marcados.
 - Un adulto con ambos roles puede tener dos encargos y dos enlaces distintos; no compartir uno como sustituto del otro.
 - **Familiar asignado** comienza como **Oculto**; el ojo muestra u oculta el nombre de esa fila.
+- En la tabla infantil, la columna se llama **Bebé asignado**.
 - Email y WhatsApp tienen estados independientes. Email pendiente se llama **Pendiente de enviar**; WhatsApp, **Pendiente**.
 - La columna Enlace distingue **Sin abrir** de **Enlace abierto**.
 

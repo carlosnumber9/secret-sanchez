@@ -1,4 +1,5 @@
 .delivery-workspace,
+.delivery-group,
 .delivery-panel {
   min-width: 0;
 }
@@ -94,6 +95,8 @@
   }
 
   .edition-detail-shell .delivery-workspace > p,
+  .edition-detail-shell .delivery-group > h2,
+  .edition-detail-shell .delivery-panel > p,
   .edition-detail-shell .delivery-workspace > .cluster,
   .edition-detail-shell .edition-delivery-empty {
     padding-inline: 1rem;

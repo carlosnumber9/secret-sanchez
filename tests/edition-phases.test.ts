@@ -68,8 +68,8 @@ test("generation waits for all participant saves without resetting pending state
 test("delivery uses a scrollable semantic table without changing sending and recipient visibility safeguards", async () => {
   const panel = await source("components/react/DeliveryStatusPanel/DeliveryStatusPanel.tsx");
   const styles = await source("components/react/DeliveryStatusPanel/DeliveryStatusPanel.css");
-  assert.match(panel, /role="region" aria-label="Asignaciones y estado de los mensajes" tabIndex=\{0\}/);
-  assert.match(panel, /<table className="delivery-panel__table" ref=\{tableRef\}>[\s\S]*<thead>[\s\S]*<tbody>/);
+  assert.match(panel, /role="region" aria-label=\{`\$\{title\}: asignaciones y estado de los mensajes`\} tabIndex=\{0\}/);
+  assert.match(panel, /<table className="delivery-panel__table">[\s\S]*<thead>[\s\S]*<tbody>/);
   assert.match(panel, /<th scope="row" className="delivery-panel__name">/);
   assert.match(panel, /visibleAssignments.has\(delivery.id\) \? delivery.receiverName : "Oculto"/);
   assert.match(panel, /aria-pressed=\{visibleAssignments.has\(delivery.id\)\}/);
@@ -92,13 +92,30 @@ test("delivery labels differentiate baby gifts while the reveal avoids a separat
   assert.match(panel, /delivery.emailStatus === "pending" \? "Pendiente de enviar" : labels\[delivery.emailStatus\]/);
   assert.match(panel, /pending: "Pendiente"/);
   assert.match(panel, /<MessageCircle size=\{18\} \/>\{labels\[delivery.whatsappStatus\]\}/);
-  assert.match(panel, /<td>\{assignmentKindLabel\(delivery.kind\)\}<\/td>/);
+  assert.match(panel, /\(\["adult", "baby"\] as const\).map\(kind =>/);
+  assert.match(panel, /kind === "adult" \? "Sorteo principal" : "Sorteo para bebés"/);
+  assert.match(panel, /deliveries.filter\(delivery => delivery.kind === kind\)/);
+  assert.match(panel, /<h2>\{title\}<\/h2>/);
+  assert.match(panel, /groupDeliveries.map/);
+  assert.doesNotMatch(panel, /<th[^>]*>Regalo<\/th>|<td>\{assignmentKindLabel\(delivery.kind\)\}<\/td>/);
   assert.doesNotMatch(panel, /regalo \$\{assignmentKindLabel/);
   assert.doesNotMatch(reveal, /assignmentKindLabel|Regalo para bebé/);
   assert.match(reveal, /kind === "baby" \? "Eres el amigo invisible de un bebé" : "Tu Amigo Invisible de Reyes está preparado"/);
   assert.match(reveal, /opened \? "Regalas a\.\.\."/);
   assert.match(footer, /href="\/simulacion\/adulto">Simular regalo<\/a>/);
   assert.doesNotMatch(panel + reveal + footer, /[Rr]egalo adulto/);
+});
+
+test("delivery group selection stays scoped to its table and baby recipients have their own heading", async () => {
+  const panel = await source("components/react/DeliveryStatusPanel/DeliveryStatusPanel.tsx");
+  assert.match(panel, /kind === "baby" \? "Bebé asignado" : "Familiar asignado"/);
+  assert.match(panel, /<th[^>]*>\{receiverLabel\}<\/th>/);
+  assert.match(panel, /<tbody>\s*<tr>[\s\S]*checked=\{allSelected\}[\s\S]*groupDeliveries.map/);
+  assert.match(panel, /input.indeterminate = partiallySelected/);
+  assert.match(panel, /disabled=\{busy \|\| !groupDeliveries.length\}/);
+  assert.match(panel, /new Set\(groupDeliveries.map\(delivery => delivery.id\)\)/);
+  assert.match(panel, /\[\.\.\.new Set\(\[\.\.\.current, \.\.\.groupIds\]\)\]/);
+  assert.match(panel, /current.filter\(id => !groupIds.has\(id\)\)/);
 });
 
 test("recipient sizing measures names without rendering hidden copies and keeps the eye next to text", async () => {
