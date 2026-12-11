@@ -130,6 +130,8 @@ Las mutaciones comprueban `Origin`, tamaño real del cuerpo y límites por minut
 
 Las respuestas sensibles usan `private, no-store` también para CDN, `no-referrer`, `nosniff`, bloqueo de frames y `noindex`. Astro genera hashes CSP para scripts y estilos de producción; los atributos de estilo necesarios para colores y drag and drop se permiten mediante `style-src-attr`, sin habilitar scripts inline arbitrarios. CSP se valida en el handler compilado mediante `test:ssr`; el servidor de desarrollo de Astro no la aplica. La configuración no depende de NODE_ENV, que puede no estar definido al leer astro.config.
 
+`build.inlineStylesheets: "never"` mantiene las hojas CSS extraídas como archivos externos del mismo origen, autorizados por `style-src-elem 'self'`. Evita depender de hashes inline específicos de cada ruta durante la navegación con `ClientRouter`: la CSP del documento inicial sigue vigente aunque cambie la página. No se relaja la política de elementos ni se eliminan los hashes de los bloques internos que Astro necesita. La regresión unitaria protege esta configuración; la comprobación funcional requiere navegar entre páginas en una versión compilada con CSP activa, no solo refrescarlas o ejecutar `test:ssr`.
+
 ## Auditoría administrativa
 
 `audit_events` registra generación, revocación, solicitudes de envío y acceso autorizado a enlaces de respaldo. Conserva solo tipo de evento, UUID del administrador, edición, reparto, asignación opcional y fecha. No almacena enlaces, tokens, destinatarios ni texto libre. Los identificadores sobreviven a la eliminación del histórico; no tienen claves foráneas con borrado en cascada.

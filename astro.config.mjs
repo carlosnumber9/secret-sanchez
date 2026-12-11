@@ -5,6 +5,9 @@ import { defineConfig } from "astro/config";
 
 export default defineConfig({
   output: "server",
+  build: {
+    inlineStylesheets: "never"
+  },
   prefetch: false,
   adapter: vercel({ maxDuration: 60, includeFiles: ["emails/reveal-resend.html", "emails/reveal-resend.txt"] }),
   integrations: [react()],
