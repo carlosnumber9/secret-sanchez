@@ -51,6 +51,12 @@ ya precargados, sin nueva petición. Las tablas de las dos fases desplazan local
 entregas contiene sus textos absolutos `sr-only` para no prolongar la página después del footer, sin parche global
 de overscroll. Estos ajustes de interfaz no constituyen una medición nueva de rendimiento.
 
+La navegación usa un fundido nativo de opacidad de 200 ms solo en el contenido principal, con intercambio sin
+animación cuando falta la API. Se ha retirado la reconstrucción visual del DOM, el controlador GSAP de navegación
+y sus temporizadores; GSAP sigue siendo necesario para la escena del regalo y su bundle SSR. No se han medido
+mejoras de latencia, memoria o fluidez atribuibles a este cambio. La revelación queda fuera de las capturas y omite
+la transición completa al entrar o salir.
+
 ## Validación de seguridad
 
 Las pruebas verifican JWT ES256 con claves generadas localmente, reutilización de JWKS entre clientes y rechazo de firmas alteradas o tokens caducados. El fallback simétrico y el logout se prueban con respuestas HTTP sintéticas, nunca contra Supabase real.

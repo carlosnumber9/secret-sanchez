@@ -27,8 +27,8 @@ flowchart LR
 - **Drag and drop:** dnd-kit en la isla React de `/familia`, con superficies ordenables anidadas para unidades y participantes.
 - **CSS:** tema y utilidades globales con CSS específico para layout y contenedores translúcidos.
 - **Three.js:** escena WebGL cliente del fondo 3D ambiental, cargada desde el layout base.
-- **GSAP:** disolución tipo humo con desplazamiento corto, opacidad y desenfoque, solapando salida y entrada del contenido principal,
-  coordinados con el router cliente de Astro.
+- **View Transitions nativas:** fundido de opacidad del contenido principal, coordinado por el router cliente de Astro.
+- **GSAP:** animación de la escena interactiva del regalo; conserva su inclusión en el bundle SSR.
 - **Supabase Auth:** email, contraseña y sesión.
 - **Supabase Postgres:** persistencia relacional.
 - **Drizzle ORM:** schema y acceso tipado a la base.
@@ -52,28 +52,23 @@ flowchart LR
 Las páginas deben preparar datos y componer vistas. No deben contener reglas complejas de sorteo o integración con
 proveedores.
 
-`BaseLayout` instala `ClientRouter` en todas las páginas. `src/lib/page-transitions.ts` envuelve el `loader` esperado
-de `astro:before-preparation`: obtiene el HTML SSR sin animar ni ocultar la página actual. Antes del swap síncrono
-captura una capa visual estática del `main` saliente y prepara el entrante; después monta la capa encima del nuevo
-contenido y debajo de la cabecera. `astro:page-load` inicia ambos tweens a la vez durante 450 ms.
-No se sustituye `event.swap` por una función asíncrona: la versión instalada de Astro no espera su resultado. Las
-animaciones visuales de Astro se desactivan; GSAP es el único motor de la transición. Abortos, generaciones de navegación,
-cambios de movimiento reducido y recuperación temporizada mantienen el contenido visible.
+`BaseLayout` instala `ClientRouter fallback="swap"` en todas las páginas. El navegador realiza un fundido nativo
+de opacidad de 200 ms únicamente sobre `.app-content-layer > main:not([data-public-reveal])`, con el nombre
+`page-content`. La raíz usa `view-transition-name: none`: cabecera, footer y fondo quedan fuera de las capturas,
+sin reglas que oculten pseudo-elementos de la raíz. El grupo no anima tamaño ni posición. Sin API nativa, Astro
+intercambia el documento sin simular animaciones. La primera carga no tiene fundido de navegación.
 
-`src/lib/view-transitions/config.ts` centraliza el preset seleccionado (`smoke`), las propiedades GSAP iniciales y
-finales de cada fase, tiempos, curvas y limpieza de estilos. `animation.ts` es el único adaptador GSAP y el controlador
-independiente recibe operaciones de preparación, animación y restauración, sin conocer el tipo de movimiento.
-La salida deriva 24 px a la derecha mientras desaparece y se desenfoca hasta 6 px; por detrás, la entrada parte de
-24 px a la izquierda, transparente y desenfocada, y alcanza su posición nítida. Ambas usan `power2.out` durante 450 ms;
-se limpian opacidad, transform y filter al terminar o cancelar.
+`src/lib/page-transitions.ts` conserva el adaptador de `astro:before-preparation`: espera el HTML SSR sin ocultar
+la página actual y solo una preparación vigente y no cancelada puede podar la memoria futura de revelación.
+Astro conserva la propiedad del swap síncrono, las capturas nativas y la cancelación de transiciones solapadas.
+No hay copias visuales de DOM, controlador GSAP de navegación ni temporizadores de recuperación.
 
-`snapshot.ts` reconstruye únicamente nodos visuales con estilos calculados para conservar flex/grid y el tamaño y
-scroll anteriores sin depender de la hoja de estilos entrante. No clona documentos, islas ni atributos de hidratación:
-los elementos personalizados y controles se sustituyen por nodos pasivos; se omiten scripts, ventanas modales,
-valores de formulario, IDs, atributos privados y URLs CSS. La capa es fija, inerte, `aria-hidden` y no intercepta
-eventos. El entrante es siempre el DOM real de Astro/React. La capa se vacía y elimina al completar la salida,
-cancelar, fallar, activar movimiento reducido, enviar logout o abandonar el documento. No conserva pseudo-elementos,
-imágenes ni superficies canvas/vídeo; la fidelidad visual requiere comprobación en navegador.
+La exclusión de la raíz y de `main[data-public-reveal]` se aplica por CSS antes de la captura saliente: cancelar
+solo en `astro:before-swap` sería demasiado tarde para impedirla. Además, ese evento llama a
+`event.viewTransition.skipTransition()` si el documento saliente o entrante contiene el `main` de revelación
+(también en simulaciones), evitando cualquier imagen animada del receptor. Se consume el rechazo de `ready`
+que produce la cancelación nativa. El movimiento reducido omite la transición y su media query desactiva
+las animaciones también cuando la preferencia cambia durante un fundido.
 
 `navigation-guard` intercepta enlaces internos e historial antes del router y expone `navigatePage` para las
 navegaciones programáticas. El editor de Familia registra y retira su comprobación de cambios pendientes junto al

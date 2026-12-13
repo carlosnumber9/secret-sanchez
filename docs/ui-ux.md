@@ -38,27 +38,21 @@ La revelación utiliza un layout público separado y no muestra navegación admi
 
 ### Transiciones comunes
 
-El layout base instala `ClientRouter` de Astro para todas las vistas, incluidas Familia, login y revelación. Al cambiar
-de sección, GSAP disuelve una capa visual estática del `main` saliente como humo: deriva 24 px a la derecha,
-pierde opacidad y aumenta su desenfoque hasta 6 px. Simultáneamente, el nuevo `main` real aparece por detrás desde
-24 px a la izquierda, pasando de transparente y desenfocado a nítido en su posición final. Ambos movimientos duran
-450 ms con curva suave `power2.out`, sin esperar a que desaparezca el anterior. El contenedor común
-recorta el desbordamiento horizontal para no crear scroll durante el movimiento.
-Cabecera, footer y fondo no forman parte de la transición. La página anterior
-permanece visible mientras se solicita el HTML SSR nuevo; cada navegación sigue pasando por el middleware y no
-mantiene una caché cliente de páginas administrativas.
+El layout base instala `ClientRouter` de Astro para todas las vistas, incluidas Familia, login y revelación.
+Entre secciones ordinarias, el navegador funde únicamente la opacidad del `main` saliente y entrante durante
+200 ms con curva `ease-out`, sin deriva, desenfoque ni animación de tamaño o posición. Cabecera, footer y fondo
+quedan fuera de las capturas y no se animan. Los estilos viven en `BaseLayout.astro`; no se construyen copias
+visuales del DOM ni se usa GSAP para navegar. La página anterior permanece visible mientras se solicita el HTML
+SSR nuevo; cada navegación sigue pasando por el middleware y no mantiene una caché cliente de páginas administrativas.
 
-El tipo de animación seleccionado, las propiedades GSAP de salida y entrada, sus duraciones y curvas y las propiedades
-que se limpian al finalizar viven únicamente en `src/lib/view-transitions/config.ts`. Para ajustar el movimiento o
-añadir otro preset se edita ese archivo; el router y los componentes no contienen llamadas GSAP particulares.
+Sin soporte de View Transitions nativas, `fallback="swap"` intercambia el contenido sin animación simulada.
+La primera carga tampoco tiene fundido de navegación. `prefers-reduced-motion` omite el efecto y desactiva
+sus animaciones si cambia durante un fundido. Sin JavaScript el contenido sigue visible y los enlaces mantienen
+navegación nativa; ningún estado inicial oculta el contenido. Astro gestiona las transiciones solapadas.
 
-La capa saliente conserva dimensiones, scroll y estilos de layout, pero no es otra isla React: es inerte, no contiene
-IDs ni atributos privados o valores de formularios y se elimina en cuanto termina su salida. No intercepta clics
-ni mantiene peticiones activas. La entrada inicial también usa el movimiento suave de entrada durante 450 ms.
-`prefers-reduced-motion` omite ambos efectos, incluso si cambia
-durante una transición. El contenido no se oculta mediante CSS inicial: sin JavaScript sigue visible y los enlaces
-mantienen navegación nativa. Al cancelar, solapar o fallar una navegación se eliminan los tweens y se recupera la
-visibilidad; una recuperación de seguridad evita que un error en scripts entrantes deje el contenido oculto.
+La revelación pública y las simulaciones quedan excluidas de las capturas CSS desde antes de navegar.
+Entrar o salir de un `main[data-public-reveal]` omite además toda la transición nativa antes del swap:
+el receptor no forma parte de una imagen animada de navegación. Las animaciones propias del regalo se conservan.
 
 Familia conserva el aviso nativo para recargar, cerrar la pestaña o enviar el logout. Dentro del router, los enlaces y
 la navegación programática de la app piden confirmación si hay cambios o guardados pendientes. Al cancelar
@@ -72,7 +66,7 @@ cancelada.
 
 El login mantiene su petición de autenticación y su redirección de documento completo para estrenar la sesión SSR;
 el logout mantiene su POST nativo. Estas mutaciones de sesión no retrasan el envío con un fundido de salida; su
-destino sí usa la entrada común. Una restauración desde la caché de documentos del navegador fuerza una nueva
+destino se muestra sin fundido de primera carga. Una restauración desde la caché de documentos del navegador fuerza una nueva
 lectura SSR, sin reutilizar una pantalla administrativa de una sesión anterior.
 
 Los cambios de fragmento dentro de una misma página no son cambios de sección y no llevan fundido. En `/r`, otro

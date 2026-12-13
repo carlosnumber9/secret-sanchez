@@ -18,7 +18,7 @@ const { title, description = "Amigo Invisible familiar para Reyes.", showLogout 
 ---
 
 <!doctype html>
-<html lang="es" transition:animate="none">
+<html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -46,15 +46,40 @@ const { title, description = "Amigo Invisible familiar para Reyes.", showLogout 
 </html>
 
 <style is:global>
-  ::view-transition-old(root),
-  ::view-transition-new(root),
-  ::view-transition-group(root) {
-    animation: none !important;
-    mix-blend-mode: normal;
+  :root {
+    view-transition-name: none;
   }
 
-  ::view-transition-old(root) {
-    display: none;
+  .app-content-layer > main:not([data-public-reveal]) {
+    view-transition-name: page-content;
+  }
+
+  ::view-transition-group(page-content) {
+    animation: none;
+  }
+
+  ::view-transition-old(page-content) {
+    animation: page-content-out 200ms ease-out both;
+  }
+
+  ::view-transition-new(page-content) {
+    animation: page-content-in 200ms ease-out both;
+  }
+
+  @keyframes page-content-out {
+    to { opacity: 0; }
+  }
+
+  @keyframes page-content-in {
+    from { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(page-content),
+    ::view-transition-old(page-content),
+    ::view-transition-new(page-content) {
+      animation: none;
+    }
   }
 
   body {
