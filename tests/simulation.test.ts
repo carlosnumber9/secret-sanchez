@@ -18,7 +18,27 @@ test("baby simulation chooses an adult giver and baby receiver", () => {
     { name: "Beto", isBaby: false },
     { name: "Cata", isBaby: true }
   ], "baby", () => 0);
-  assert.deepEqual(pair, { giverName: "Ana", receiverName: "Cata", kind: "baby" });
+  assert.deepEqual(pair, { giverName: "Ana", receiverName: "Cata - Regalo 1", kind: "baby" });
+});
+
+test("baby simulation independently chooses either gift number without changing census names", () => {
+  const participants = [
+    { name: "Ana", isBaby: false },
+    { name: "Cata", isBaby: true }
+  ];
+  const original = structuredClone(participants);
+  for (const giftIndex of [0, 1]) {
+    const bounds: number[] = [];
+    const pair = selectSimulationPair(participants, "baby", (length) => {
+      bounds.push(length);
+      return bounds.length === 3 ? giftIndex : 0;
+    });
+    assert.deepEqual(bounds, [1, 1, 2]);
+    assert.deepEqual(pair, {
+      giverName: "Ana", receiverName: `Cata - Regalo ${giftIndex + 1}`, kind: "baby"
+    });
+    assert.deepEqual(participants, original);
+  }
 });
 
 test("simulations fail closed when their census lacks candidates", () => {

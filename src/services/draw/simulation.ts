@@ -38,9 +38,10 @@ export function selectSimulationPair(
   const giverIndex = randomIndex(adults.length);
   const eligibleReceivers = receivers.filter((_, index) => kind === "baby" || index !== giverIndex);
   if (eligibleReceivers.length === 0) return null;
+  const receiverName = eligibleReceivers[randomIndex(eligibleReceivers.length)].name;
   return {
     giverName: adults[giverIndex].name,
-    receiverName: eligibleReceivers[randomIndex(eligibleReceivers.length)].name,
+    receiverName: kind === "baby" ? `${receiverName} - Regalo ${randomIndex(2) + 1}` : receiverName,
     kind
   };
 }
