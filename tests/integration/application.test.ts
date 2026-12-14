@@ -10,8 +10,8 @@ import { availableDeliveryChannel, participantPhoneIsValid } from "../../src/lib
 import { renameOwnedFamilyMember } from "../../src/actions/familyNames";
 import { sendAdminNotifications } from "../../src/actions/notifications";
 import { claimNotificationAttempt, applyWhatsappEvent, updateNotificationLog } from "../../src/db/queries/notifications";
-import { getOwnedAssignment, getRevealPreparation } from "../../src/db/queries/assignments";
-import { decryptRevealToken } from "../../src/lib/tokens";
+import { getOwnedAssignment, getRevealPreparation, listDeliveryAssignmentsForDraw, openRevealAssignment } from "../../src/db/queries/assignments";
+import { createRevealToken, decryptRevealToken, encryptRevealToken, hashRevealToken } from "../../src/lib/tokens";
 import { POST as resolve } from "../../src/pages/api/reveal/resolve";
 import { POST as open } from "../../src/pages/api/reveal/open";
 import type { APIRoute } from "astro";
@@ -160,7 +160,10 @@ test("baby-only editions assign two distinct people from distinct outside units 
   ));
   const deliveries = (await getEditionAppState(data.admin.id, data.edition.id, "deliveries")).deliveries;
   assert.equal(deliveries.length, 2);
-  assert.ok(deliveries.every(({ kind, receiverName }) => kind === "baby" && receiverName === baby.name));
+  assert.ok(deliveries.every(({ kind }) => kind === "baby"));
+  assert.deepEqual(deliveries.map(({ receiverName }) => receiverName).sort(), [
+    `${baby.name} - Regalo 1`, `${baby.name} - Regalo 2`
+  ]);
   const emailKinds: Array<"adult" | "baby" | undefined> = [];
   await sendAdminNotifications({
     admin: data.admin, editionId: data.edition.id, mode: "pending", scope: "all", idempotencyKey: crypto.randomUUID()
@@ -364,6 +367,115 @@ test("public reveal preserves secrecy before opening and rejects revoked links",
   assert.ok(opened.openedAt);
   await revokeEditionDraw({ adminId: data.admin.id, editionId: data.edition.id, drawId: draw.id, confirmation: "ANULAR REPARTO" });
   assert.equal((await open(requestContext(token)) as Response).status, 404);
+}));
+
+test("persisted baby gifts have stable private numbering shared by individual links and the delivery panel", async () => fixture(async (data) => {
+  const [fourthAdult] = await db.insert(s.participants).values({
+    familyId: data.family.id, familyIslandId: data.islands[1].id, name: "Fourth giver",
+    email: "fourth@example.invalid", preferredChannel: "email"
+  }).returning();
+  const babies = await db.insert(s.participants).values([0, 2].map(islandIndex => ({
+    familyId: data.family.id, familyIslandId: data.islands[islandIndex].id, name: "Same baby",
+    isBaby: true, email: null, phone: null, preferredChannel: null
+  }))).returning();
+  const otherEdition = await createOwnedEdition(data.admin.id, { familyId: data.family.id, name: "Other edition" });
+  const adults = [data.people[1], data.people[2], fourthAdult, data.people[0]];
+  const persistedAt = new Date("2025-01-01T00:00:00.000Z");
+  const previouslyOpenedAt = new Date("2025-01-02T00:00:00.000Z");
+  const fixtures = [];
+  for (const [index, status] of (["revoked", "generated", "sent"] as const).entries()) {
+    const [draw] = await db.insert(s.draws).values({
+      editionId: status === "sent" ? otherEdition.id : data.edition.id,
+      attemptNumber: status === "generated" ? 2 : 1, status, generatedByAdminId: data.admin.id,
+      createdAt: persistedAt
+    }).returning();
+    const snapshots = await db.insert(s.drawParticipants).values([...adults, ...babies].map((person, personIndex) => ({
+      drawId: draw.id, sourceParticipantId: person.id, sourceFamilyIslandId: person.familyIslandId,
+      name: personIndex === 0 ? "Same baby" : person.name, email: person.email, phone: person.phone,
+      preferredChannel: person.preferredChannel, isBaby: person.isBaby, familyIslandName: "Synthetic household",
+      canGive: !person.isBaby, canReceive: true, canGiveToBabies: !person.isBaby, createdAt: persistedAt
+    }))).returning();
+    const assignmentValues = [4, 3, 2, 1, 0].map((position) => {
+      const token = createRevealToken();
+      const isAdult = position === 0;
+      return {
+        id: `00000000-0000-4000-8000-${(index * 100 + position).toString(16).padStart(12, "0")}`,
+        drawId: draw.id, giverId: snapshots[isAdult ? 1 : position - 1].id,
+        receiverId: snapshots[isAdult ? 0 : position <= 2 ? 4 : 5].id,
+        kind: isAdult ? "adult" as const : "baby" as const,
+        revealTokenHash: hashRevealToken(token), revealTokenCiphertext: encryptRevealToken(token),
+        createdAt: new Date(persistedAt.getTime() - position * 1000), tokenCreatedAt: persistedAt,
+        openedAt: position === 4 ? previouslyOpenedAt : null
+      };
+    });
+    const rows = await db.insert(s.assignments).values(assignmentValues).returning();
+    fixtures.push({ draw, snapshots, rows });
+  }
+  for (const { draw, snapshots, rows } of fixtures) {
+    const before = await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id)).orderBy(s.assignments.id);
+    const expected = new Map(rows.map(row => {
+      const receiver = snapshots.find(snapshot => snapshot.id === row.receiverId)!;
+      const siblings = rows.filter(sibling => sibling.kind === "baby" && sibling.receiverId === row.receiverId)
+        .sort((left, right) => left.id.localeCompare(right.id));
+      return [row.id, row.kind === "baby" ? `${receiver.name} - Regalo ${siblings.findIndex(sibling => sibling.id === row.id) + 1}` : receiver.name];
+    }));
+    const panel = await listDeliveryAssignmentsForDraw(draw.id);
+    for (const row of panel) assert.equal(row.receiverName, expected.get(row.assignment.id));
+    if (draw.status !== "revoked") {
+      const adminPanel = (await getEditionAppState(data.admin.id, draw.editionId, "deliveries")).deliveries;
+      assert.deepEqual(new Map(adminPanel.map(row => [row.id, row.receiverName])), expected);
+    }
+    for (const row of rows) {
+      const token = decryptRevealToken(row.revealTokenCiphertext!);
+      const preparation = await getRevealPreparation(row.revealTokenHash);
+      const response = await resolve(requestContext(token)) as Response;
+      if (draw.status === "revoked") {
+        assert.equal(preparation, null);
+        assert.equal(response.status, 404);
+      } else {
+        assert.deepEqual(preparation, {
+          assignmentId: row.id, giverName: snapshots.find(snapshot => snapshot.id === row.giverId)!.name,
+          kind: row.kind, alreadyOpened: row.openedAt !== null
+        });
+        assert.equal(response.status, 200);
+        assert.deepEqual((await response.json()).data, {
+          giverName: preparation!.giverName, kind: row.kind, alreadyOpened: row.openedAt !== null
+        });
+      }
+    }
+    assert.deepEqual(await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id)).orderBy(s.assignments.id), before);
+    for (const row of rows) {
+      const token = decryptRevealToken(row.revealTokenCiphertext!);
+      if (draw.status === "revoked") {
+        assert.equal(await openRevealAssignment(row.revealTokenHash), null);
+        assert.equal((await open(requestContext(token)) as Response).status, 404);
+        continue;
+      }
+      const firstOpens = await Promise.all([
+        openRevealAssignment(row.revealTokenHash), openRevealAssignment(row.revealTokenHash)
+      ]);
+      assert.equal(firstOpens.filter(result => result?.firstOpen).length, row.openedAt ? 0 : 1);
+      for (const result of firstOpens) assert.equal(result?.receiverName, expected.get(row.id));
+      const [opened] = await db.select().from(s.assignments).where(eq(s.assignments.id, row.id));
+      assert.ok(opened.openedAt);
+      if (row.openedAt) assert.deepEqual(opened.openedAt, previouslyOpenedAt);
+      assert.deepEqual({ ...opened, openedAt: row.openedAt }, row);
+      const response = await open(requestContext(token)) as Response;
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true, data: { receiverName: expected.get(row.id) } });
+      assert.equal((await getRevealPreparation(row.revealTokenHash))?.alreadyOpened, true);
+      assert.deepEqual(await openRevealAssignment(row.revealTokenHash), { id: row.id, receiverName: expected.get(row.id), firstOpen: false });
+      const [reopened] = await db.select().from(s.assignments).where(eq(s.assignments.id, row.id));
+      assert.deepEqual(reopened, opened);
+    }
+    const panelAgain = await listDeliveryAssignmentsForDraw(draw.id);
+    assert.deepEqual(new Map(panelAgain.map(row => [row.assignment.id, row.receiverName])), expected);
+    assert.deepEqual(await db.select().from(s.drawParticipants).where(eq(s.drawParticipants.drawId, draw.id)).orderBy(s.drawParticipants.id),
+      [...snapshots].sort((left, right) => left.id.localeCompare(right.id)));
+    if (draw.status === "revoked") {
+      assert.deepEqual(await db.select().from(s.assignments).where(eq(s.assignments.drawId, draw.id)).orderBy(s.assignments.id), before);
+    }
+  }
 }));
 
 test("participant deletion removes impacted attempts atomically", async () => fixture(async (data) => {

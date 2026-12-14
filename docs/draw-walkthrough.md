@@ -103,7 +103,7 @@ Las entregas se separan en dos tablas, sin columna Regalo, con una fila por enca
 - La primera fila después de cada cabecera permite seleccionar o deseleccionar todos los encargos de esa tabla sin cambiar la selección de la otra; la casilla muestra un estado parcial si solo hay algunos marcados.
 - Un adulto con ambos roles puede tener dos encargos y dos enlaces distintos; no compartir uno como sustituto del otro.
 - **Familiar asignado** comienza como **Oculto**; el ojo muestra u oculta el nombre de esa fila.
-- En la tabla infantil, la columna se llama **Bebé asignado**.
+- En la tabla infantil, la columna se llama **Bebé asignado**. Al mostrarla, cada encargo indica **Nombre - Regalo 1** o **Nombre - Regalo 2**, igual que su enlace de revelación.
 - Email y WhatsApp tienen estados independientes. Email pendiente se llama **Pendiente de enviar**; WhatsApp, **Pendiente**.
 - La columna Enlace distingue **Sin abrir** de **Enlace abierto**.
 
@@ -152,6 +152,14 @@ El participante abre su enlace sin cuenta ni login y descubre su encargo mediant
 Cada enlace corresponde a una asignación concreta, adulta o infantil; debe conservarlo en privado.
 La apertura pública se registra separadamente del envío. Los tokens de intentos revocados o ediciones eliminadas
 no revelan información.
+
+En un encargo infantil, el receptor se muestra como **Nombre - Regalo 1** o **Nombre - Regalo 2**.
+El número distingue los dos regalos del mismo bebé dentro de ese intento; no indica prioridad ni orden de apertura.
+Es estable al reabrir el enlace y ya se aplica a los repartos existentes, sin regenerarlos ni cambiar parejas o tokens.
+Se calcula por orden ascendente de UUID de las asignaciones infantiles del mismo intento y receptor, usando las dos
+asignaciones aunque se consulte un solo enlace. No se guarda ningún número ni se modifica el nombre original.
+El nombre y su número solo aparecen al revelar, nunca en la preparación pública. Los encargos adultos conservan
+el nombre sin sufijo; los emails y mensajes existentes no cambian.
 
 La pantalla de revelación no permite seleccionar ni copiar texto mediante el navegador. Al entrar muestra un fondo
 blanco vacío mientras prepara los datos, la página, las fuentes y la escena 3D; la espera está acotada y usa un icono

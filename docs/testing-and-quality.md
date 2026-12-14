@@ -59,6 +59,9 @@ Las pruebas del sorteo deben repetir generaciones y validar invariantes, no afir
 - Login por contraseña y cookies de Supabase con dobles controlados.
 - Registro de notificaciones y reintentos.
 - Lectura y marcado de una revelación.
+- Numeración infantil derivada de UUID sobre asignaciones ya persistidas: enlaces individuales complementarios,
+  igualdad con el panel, bebés homónimos e intentos/ediciones separados, reaperturas y apertura concurrente,
+  privacidad de preparación, revocación y conservación de parejas, tokens, nombres y primera fecha de apertura.
 - Creación concurrente de ediciones ordinarias, orden determinista por fecha de creación e ID, y rechazo de campos API obsoletos `kind`/`year`. Borrado en cualquier estado por administradores compartidos; cascadas de todos los intentos, enlaces invalidados, conservación del censo, otras ediciones y auditoría, y concurrencia con generación y una entrega en curso.
 
 ### End-to-end previsto

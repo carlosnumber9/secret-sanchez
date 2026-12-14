@@ -177,6 +177,7 @@ Estados y enums principales:
 - Generar guarda ambos repartos o ninguno y no envia mensajes. El envio exige una accion posterior confirmada.
 - Los roles y canales se guardan automáticamente por unidad, con bloqueo y velo locales. Esperar al guardado antes de «Realizar reparto». Los avisos de totales no garantizan viabilidad: el servidor valida contactos y capacidad global de núcleos al generar.
 - Cada encargo tiene enlace propio: un adulto puede tener «Regalo» y «Regalo para bebé». Los snapshots conservan contactos y canales de la generación; cambiar Familia no corrige un intento vigente.
+- Al mostrar el receptor infantil, panel y apertura usan «Nombre - Regalo 1» o «Nombre - Regalo 2». El número se deriva del orden ascendente de UUID de todas las asignaciones `baby` del mismo intento y receptor, antes de filtrar por token; no se guarda ni cambia nombres, parejas o enlaces existentes. La preparación pública no devuelve receptor ni número; los encargos adultos no llevan sufijo.
 - No existen representantes ni regaladores colectivos. La pertenencia familiar se usa como restriccion de ambos repartos.
 - La tabla administrativa precarga receptores y permite mostrarlos con un ojo local; la ocultacion es visual, sin API ni auditoria adicional.
 - Los tokens se guardan como hash y ciphertext AES-256-GCM.

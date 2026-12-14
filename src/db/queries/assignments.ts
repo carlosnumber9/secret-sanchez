@@ -4,8 +4,10 @@ import { alias } from "drizzle-orm/pg-core";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { assignments, drawEditions, drawParticipants, draws, notificationLogs } from "@/db/schema";
+import { assignmentReceiverName } from "./assignment-receiver-name";
 
 const receiverSnapshot = alias(drawParticipants, "receiver");
+const openingAssignment = alias(assignments, "a");
 
 export async function listAssignmentsForDraw(drawId: string) {
   return observe("db.assignments.list", { drawId }, async () => {
@@ -49,7 +51,7 @@ export async function listDeliveryAssignmentsForDraw(drawId: string) {
     return db.select({
       assignment: { id: assignments.id, kind: assignments.kind, openedAt: assignments.openedAt, revealTokenCiphertext: sql<boolean>`${assignments.revealTokenCiphertext} is not null` },
       giver: { id: drawParticipants.sourceParticipantId, name: drawParticipants.name, email: drawParticipants.email, phone: drawParticipants.phone, preferredChannel: drawParticipants.preferredChannel },
-      receiverName: receiverSnapshot.name,
+      receiverName: assignmentReceiverName(assignments, receiverSnapshot.name),
       emailLog: latestLog("email"), whatsappLog: latestLog("whatsapp")
     }).from(assignments)
       .innerJoin(drawParticipants, eq(assignments.giverId, drawParticipants.id))
@@ -83,7 +85,7 @@ export async function openRevealAssignment(tokenHash: string) {
         where a.reveal_token_hash = ${tokenHash} and d.status <> 'revoked'
         for share of d
       ), matched as materialized (
-        select a.id, a.opened_at, receiver.name as receiver_name
+        select a.id, a.opened_at, ${assignmentReceiverName(openingAssignment, receiverSnapshot.name)} as receiver_name
         from assignments a join locked_draw d on a.draw_id = d.id
         join draw_participants receiver on receiver.id = a.receiver_id
         where a.reveal_token_hash = ${tokenHash}
